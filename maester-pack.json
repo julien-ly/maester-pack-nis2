@@ -1,0 +1,113 @@
+{
+  "$schema": "https://maester.dev/schemas/maester-pack-1.0.json",
+  "Id": "julien-ly.nis2-ir",
+  "Guid": "22112a39-ef70-4276-a41f-eb3f1fcfd6d9",
+  "Name": "NIS2 Implementing Regulation (EU) 2024/2690, technical evidence",
+  "Description": "Maps Maester checks to section 11 (access control) of the Regulation's Annex. A result is technical evidence for one point; it never says that an organisation complies. MP.NIS2.1002 also needs SharePoint Online (PnP) for guest access expiry. Not made by the European Commission or ENISA.",
+  "Version": "0.1.0",
+  "Publisher": "julien-ly",
+  "License": "MIT",
+  "Homepage": "https://github.com/julien-ly/maester-pack-nis2",
+  "Support": "https://github.com/julien-ly/maester-pack-nis2/issues",
+  "SecurityContact": "https://github.com/julien-ly/maester-pack-nis2/security/advisories/new",
+  "Guide": "maester-pack.guide.json",
+  "Banner": "assets/banner.png",
+  "RequiresMaester": ">=3.0",
+  "Code": "NIS2",
+  "Suites": [
+    "tests"
+  ],
+  "Helpers": [
+    "helpers"
+  ],
+  "Settings": {
+    "Nis2.InactiveDays": {
+      "Type": "int",
+      "Description": "Days without an interactive sign-in after which the entity deactivates an account (11.5.4), from 1 to 365. MP.NIS2.1003 is skipped while it is not set."
+    },
+    "Nis2.LockoutThreshold": {
+      "Type": "int",
+      "Description": "Failed sign-ins after which the entity blocks a user (11.6.2(d)), from 1 to 50. MP.NIS2.1004 is skipped while it is not set."
+    },
+    "Nis2.IdleSessionMinutes": {
+      "Type": "int",
+      "Description": "Minutes of inactivity after which the entity ends a session (11.6.2(e)), from 1 to 1440. MP.NIS2.1005 is skipped while it is not set."
+    }
+  },
+  "Uses": {
+    "Services": [
+      "Graph",
+      "SharePointOnline"
+    ],
+    "GraphScopes": [
+      "AuditLog.Read.All",
+      "GroupMember.Read.All",
+      "GroupSettings.Read.All",
+      "Policy.Read.All",
+      "RoleAssignmentSchedule.Read.Directory",
+      "RoleManagement.Read.Directory",
+      "User.Read.All"
+    ],
+    "TenantWrites": [],
+    "Network": [],
+    "Modules": []
+  },
+  "Report": {
+    "Navigation": [
+      {
+        "Title": "Overview",
+        "View": "pack"
+      },
+      {
+        "Section": "Results",
+        "Items": [
+          {
+            "Title": "All results",
+            "Id": "results",
+            "View": "tests"
+          },
+          {
+            "Title": "Failed",
+            "Id": "failed",
+            "View": "tests",
+            "Result": "Failed"
+          },
+          {
+            "Title": "Skipped",
+            "Id": "skipped",
+            "View": "tests",
+            "Result": "Skipped"
+          }
+        ]
+      },
+      {
+        "Section": "Set up",
+        "Items": [
+          {
+            "Title": "Get started",
+            "Id": "start",
+            "View": "guide",
+            "Page": "start"
+          },
+          {
+            "Title": "Connect",
+            "Id": "connect",
+            "View": "guide",
+            "Page": "connect"
+          },
+          {
+            "Title": "Run",
+            "Id": "run",
+            "View": "guide",
+            "Page": "run"
+          }
+        ]
+      },
+      {
+        "Title": "About this pack",
+        "Id": "about",
+        "View": "about"
+      }
+    ]
+  }
+}

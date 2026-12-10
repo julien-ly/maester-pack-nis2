@@ -1,0 +1,104 @@
+{
+  "$schema": "https://maester.dev/schemas/maester-pack-guide-1.0.json",
+  "Summary": "Technical evidence for section 11 (access control) of the Annex to Implementing Regulation (EU) 2024/2690: each test reports Maester checks under the point they support and never says that an organisation complies. Free community pack, MIT licence, not made by the European Commission or ENISA.",
+  "Prerequisites": [
+    {
+      "Text": "Maester 3.0 or later.",
+      "Command": "Install-Module Maester -Scope CurrentUser"
+    },
+    {
+      "Text": "PowerShell 7.4 or later."
+    },
+    {
+      "Text": "PnP PowerShell and an app registration for it, for the SharePoint Online part of MP.NIS2.1002.",
+      "Command": "Install-Module PnP.PowerShell -Scope CurrentUser",
+      "Url": "https://maester.dev/docs/connect-maester#connect-to-sharepoint-online-optional"
+    },
+    {
+      "Text": "Licences for what the tests read: Microsoft Entra ID P2 or Microsoft Entra ID Governance for MP.NIS2.1001, Microsoft Entra ID P1 for MP.NIS2.1003 and MP.NIS2.1006. When Maester knows and checks the tenant's licences, a test whose licence is missing is skipped with the reason."
+    }
+  ],
+  "Connect": {
+    "Steps": [
+      {
+        "Text": "Connect Maester to Microsoft Graph and SharePoint Online, with the client ID of the app registration for PnP PowerShell.",
+        "Command": "Connect-Maester -Service Graph, SharePointOnline -SharePointClientId '<client ID>'",
+        "Url": "https://maester.dev/docs/connect-maester#connect-to-sharepoint-online-optional"
+      }
+    ],
+    "Notes": [
+      "The pack only reads. It declares no change to the tenant.",
+      "Without SharePoint Online, MP.NIS2.1002 cannot pass, as it needs both of its checks: it still fails when CISA.MS.AAD.8.1 fails."
+    ]
+  },
+  "Run": {
+    "Commands": [
+      {
+        "Text": "This pack only, its preview tests included",
+        "Command": "Invoke-Maester -Pack NIS2 -SkipBuiltIn"
+      },
+      {
+        "Text": "With Maester's own tests",
+        "Command": "Invoke-Maester -Pack NIS2"
+      }
+    ],
+    "Options": [
+      {
+        "Name": "Nis2.InactiveDays",
+        "Default": "none",
+        "Text": "Days without an interactive sign-in after which your policy deactivates an account, from 1 to 365. MP.NIS2.1003 passes it to DISA.V-270204."
+      },
+      {
+        "Name": "Nis2.LockoutThreshold",
+        "Default": "none",
+        "Text": "Failed sign-ins after which your policy blocks a user, from 1 to 50. MP.NIS2.1004 passes it to CIS.M365.5.2.3.8."
+      },
+      {
+        "Name": "Nis2.IdleSessionMinutes",
+        "Default": "none",
+        "Text": "Minutes of inactivity after which your policy ends a session, from 1 to 1440. MP.NIS2.1005 passes it to DISA.V-273867."
+      },
+      {
+        "Name": "EmergencyAccessAccounts",
+        "Default": "none",
+        "Text": "Maester's own setting. CIS.M365.5.3.1, run by MP.NIS2.1001, accepts a permanent Global Administrator assignment for up to two user accounts listed here."
+      }
+    ],
+    "Notes": [
+      "The Regulation sets none of these values, so the pack has no defaults. Declare yours in the GlobalSettings of maester-config.json: { \"GlobalSettings\": { \"Nis2.InactiveDays\": <days>, \"Nis2.LockoutThreshold\": <attempts>, \"Nis2.IdleSessionMinutes\": <minutes> } }. A test that gets no value is skipped, and its reason names the setting. A value that is not a whole number stops the run.",
+      "MP.NIS2.1003 and MP.NIS2.1005 run checks that Maester marks as preview, so they are preview tests too: they run when the pack is named with -Pack, when their ID is named, or with -IncludePreview.",
+      "A result is technical evidence for one point, in the scope its checks read. Section 11 has 41 entries, and several describe policies or reviews that a tenant does not show; the report lists those no test checks once Maester shows the full framework of a pack.",
+      "Results hold names of accounts and policies from the tenant. Treat the report as internal."
+    ]
+  },
+  "AppOnly": {
+    "Supported": true,
+    "Methods": {
+      "Certificate": true,
+      "ClientSecret": true,
+      "ManagedIdentity": true,
+      "WorkloadIdentity": true
+    },
+    "Text": "Give the app the Microsoft Graph application permissions in Uses.GraphScopes and connect it to Graph before Invoke-Maester. With only these, Maester warns that most of its own default permissions are missing, which concerns its built-in tests, and it cannot read licences, so it does not skip a test for a missing licence, unless the tenant's service plans are declared under Environment.Licenses in maester-config.json, such as AAD_PREMIUM and AAD_PREMIUM_P2. To run Maester's own tests as well, add the permissions its documentation lists for app-only access.",
+    "OtherRoles": [
+      "SharePoint Online, for MP.NIS2.1002: the SharePoint application permission Sites.FullControl.All, a certificate in the current user's Windows certificate store and the SharePoint admin URL, as Maester's documentation describes for app-only access. Without that connection, the test cannot pass.",
+      "Microsoft Graph Directory.Read.All, if MP.NIS2.1003 ends in the error \"Neither tenant is B2C or tenant doesn't have premium license\": Microsoft documents that reading sign-in activity needs it to get the tenant's licence information when that is not cached."
+    ],
+    "Command": "Connect-MgGraph -ClientId <app id> -TenantId <tenant id> -CertificateThumbprint <thumbprint> -NoWelcome\nConnect-Maester -Service SharePointOnline -SharePointClientId <app id> -SharePointCertificateThumbprint <thumbprint> -TenantId <tenant id> -SharePointAdminUrl https://<tenant>-admin.sharepoint.com\nInvoke-Maester -Pack NIS2 -SkipBuiltIn -NonInteractive",
+    "More": "https://maester.dev/docs/connect-maester/connect-maester-advanced"
+  },
+  "Links": [
+    {
+      "Text": "Commission Implementing Regulation (EU) 2024/2690 on EUR-Lex",
+      "Url": "https://eur-lex.europa.eu/eli/reg_impl/2024/2690/oj"
+    },
+    {
+      "Text": "Maester Packs",
+      "Url": "https://maester.dev/docs/packs"
+    }
+  ],
+  "Support": {
+    "Tests": "https://github.com/maester365/maester/issues",
+    "Pack": "https://github.com/julien-ly/maester-pack-nis2/issues"
+  }
+}

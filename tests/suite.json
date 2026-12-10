@@ -1,0 +1,12 @@
+{
+  "Id": "NIS2",
+  "Name": "NIS2 Implementing Regulation (EU) 2024/2690",
+  "HelpUrlTemplate": "https://github.com/julien-ly/maester-pack-nis2/blob/main/tests/Test.{Id}.md",
+  "Upstream": {
+    "Name": "Commission Implementing Regulation (EU) 2024/2690",
+    "Url": "https://eur-lex.europa.eu/eli/reg_impl/2024/2690/oj"
+  },
+  "Frameworks": [
+    { "Key": "eu-2024-2690", "Version": "2024-10-18" }
+  ]
+}

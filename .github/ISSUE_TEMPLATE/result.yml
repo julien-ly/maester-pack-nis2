@@ -1,0 +1,33 @@
+name: A result looks wrong
+description: A test passes, fails or is skipped when you expect otherwise.
+body:
+  - type: markdown
+    attributes:
+      value: Mask tenant names, IDs and accounts in everything you paste, and never attach a .raw.json file.
+  - type: input
+    id: test
+    attributes:
+      label: Test ID
+      placeholder: MP.NIS2.1001
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions of the pack and of Maester
+      placeholder: 0.1.0 with Maester 3.0.0
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Result, masked
+      description: The result text of the test, with the result of each check it runs.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and why
+    validations:
+      required: true

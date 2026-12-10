@@ -1,0 +1,22 @@
+name: Mapping
+description: A point of the Annex, or how a check supports it.
+body:
+  - type: input
+    id: point
+    attributes:
+      label: Point of the Annex
+      placeholder: 11.5.4
+    validations:
+      required: true
+  - type: input
+    id: test
+    attributes:
+      label: Test ID, if any
+      placeholder: MP.NIS2.1003
+  - type: textarea
+    id: question
+    attributes:
+      label: Question or proposal
+      description: Quote the Regulation from EUR-Lex where it helps.
+    validations:
+      required: true
