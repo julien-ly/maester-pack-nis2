@@ -4,7 +4,7 @@
   "Guid": "22112a39-ef70-4276-a41f-eb3f1fcfd6d9",
   "Name": "NIS2 Implementing Regulation (EU) 2024/2690, technical evidence",
   "Description": "Maps Maester checks to section 11 (access control) of the Regulation's Annex. A result is technical evidence for one point; it never says that an organisation complies. MP.NIS2.1002 also needs SharePoint Online (PnP) for guest access expiry. Not made by the European Commission or ENISA.",
-  "Version": "0.1.0",
+  "Version": "0.1.1",
   "Publisher": "julien-ly",
   "License": "MIT",
   "Homepage": "https://github.com/julien-ly/maester-pack-nis2",
