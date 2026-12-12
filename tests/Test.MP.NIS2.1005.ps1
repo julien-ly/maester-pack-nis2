@@ -7,7 +7,7 @@
     Point 11.6.2(e) asks the relevant entities to terminate inactive sessions after a predefined period of
     inactivity. DISA.V-273867 reads the idle session timeout of Microsoft 365 web apps and passes when it is set
     and at most the given number of minutes. The Regulation sets no period: this test passes the entity's own,
-    from the Nis2.IdleSessionMinutes setting, and is skipped while that setting is not declared. A pass
+    from the Nis2.IdleSessionMinutes setting, and is skipped when it gets no value. A pass
     supports 11.6.2(e) for the Microsoft 365 web apps that the setting covers, in the cases where it signs
     users out.
 

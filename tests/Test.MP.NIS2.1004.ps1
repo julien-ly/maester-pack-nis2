@@ -8,8 +8,8 @@
     blocking of users after a predefined number of unsuccessful log-in attempts. CIS.M365.5.2.3.8 reads the
     lockout threshold of Microsoft Entra smart lockout, 10 when it is not set, and passes when it is at most the
     given number. This test turns off the check's condition on the lockout duration. The Regulation sets no
-    number: this test passes the entity's own, from the Nis2.LockoutThreshold setting, and is skipped while
-    that setting is not declared. A pass supports the blocking part of 11.6.2(d) for Microsoft Entra sign-ins.
+    number: this test passes the entity's own, from the Nis2.LockoutThreshold setting, and is skipped when
+    it gets no value. A pass supports the blocking part of 11.6.2(d) for Microsoft Entra sign-ins.
     It does not show a reset of credentials.
 
     .LINK

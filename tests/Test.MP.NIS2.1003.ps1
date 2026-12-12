@@ -8,8 +8,8 @@
     systems and their users and, if no longer needed, deactivate them without delay. DISA.V-270204 reads the
     enabled user accounts of Microsoft Entra ID, members and guests, and fails when one has had no interactive
     sign-in for the given number of days, or has never signed in and was created longer ago. The Regulation sets
-    no period: this test passes the entity's own, from the Nis2.InactiveDays setting, and is skipped while that
-    setting is not declared. A pass supports the deactivation part of 11.5.4 for Microsoft Entra user accounts.
+    no period: this test passes the entity's own, from the Nis2.InactiveDays setting, and is skipped when it
+    gets no value. A pass supports the deactivation part of 11.5.4 for Microsoft Entra user accounts.
     It does not show the review, nor that an account still in use is still needed.
 
     .LINK

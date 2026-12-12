@@ -5,13 +5,13 @@ This test runs the built-in check [CIS.M365.5.2.2.2](https://maester.dev/docs/te
 - no condition that narrows it: platforms, locations, device filter, client app types, risk levels or authentication flows;
 - no excluded role other than the two directory synchronisation roles;
 - no application in the exclusion list other than Microsoft Rights Management Services;
-- no grant control that lets a user in without multifactor authentication.
+- when it has more than one grant control, all of them required together, not offered as alternatives.
 
 Conditional Access needs Microsoft Entra ID P1.
 
 **What a pass supports.** Sign-ins to Microsoft Entra cloud apps require multifactor authentication, or an authentication strength, for the users that the policy does not exclude, which goes beyond the "where appropriate" of 11.7.1. This is technical evidence for 11.7.1 for those sign-ins only. The check accepts any authentication strength: Microsoft documents that a strength does not always grant the multifactor authentication claim, and its `requirementsSatisfied` property says whether it does, so check the strength of the policy that passes. Nor does the check read the users, groups and guest or external user types that a policy excludes, or an application filter that leaves applications out, and an excluded group can hold any number of accounts: keep a record of who is excluded and why, such as emergency access accounts.
 
-**What a fail means.** No enabled policy meets all the conditions above. A tenant that requires multifactor authentication in another way, such as one policy per group of apps, fails the check and can still meet the point. Read the check's own result below.
+**What a fail means.** No enabled policy meets all the conditions above. A tenant that requires multifactor authentication in another way, such as one policy per group of apps, fails the check and can still meet the point. Read the check's own result under **What Maester found**.
 
 #### Remediation action
 

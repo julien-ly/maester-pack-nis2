@@ -4,7 +4,7 @@ This test runs the built-in check [CIS.M365.5.3.1](https://maester.dev/docs/test
 
 **What a pass supports.** No privileged Microsoft Entra directory role is held through a standing assignment outside the cases above. This is technical evidence for the restriction part of 11.3.2(c), in that scope only: it does not show that privileges are individualised, nor the policy that point 11.3.2 asks for, and it does not cover other systems.
 
-**What a fail means.** At least one assignment does not match the configuration the check expects, or more than two listed emergency access accounts keep a permanent Global Administrator assignment. Read the check's own result below.
+**What a fail means.** At least one assignment does not match the configuration the check expects, or more than two listed emergency access accounts keep a permanent Global Administrator assignment. Read the check's own result under **What Maester found**.
 
 #### Remediation action
 
