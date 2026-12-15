@@ -1,40 +1,72 @@
 {
   "$schema": "https://maester.dev/schemas/maester-pack-guide-1.0.json",
-  "Summary": "Technical evidence for section 11 (access control) of the Annex to Implementing Regulation (EU) 2024/2690: each test reports Maester checks under the points they support and never says that an organisation complies. Free community pack, MIT licence, not made by the European Commission or ENISA.",
+  "Summary": "Technical evidence for the 13 sections of the Annex to Implementing Regulation (EU) 2024/2690: each test reports Maester checks, or its own reads, under the points they support, never that an organisation complies. Free community pack, MIT licence, not made by the European Commission or ENISA.",
   "Prerequisites": [
     {
-      "Text": "Maester 3.0 or later.",
+      "Text": "Maester 3.0 or later, on PowerShell 7.4 or later.",
       "Command": "Install-Module Maester -Scope CurrentUser"
     },
     {
-      "Text": "PowerShell 7.4 or later."
-    },
-    {
-      "Text": "The Exchange Online PowerShell module, for MP.NIS2.1011 and MP.NIS2.1015.",
+      "Text": "The Exchange Online PowerShell module, for the tests that read Exchange Online (MP.NIS2.1011, 1015, 1022 to 1024, 1026, 1030, 1032, 1033 and 1051) or Security & Compliance PowerShell (MP.NIS2.1023, 1040, 1041 and 1061).",
       "Command": "Install-Module ExchangeOnlineManagement -Scope CurrentUser"
     },
     {
-      "Text": "PnP PowerShell and an app registration for it, for the SharePoint Online part of MP.NIS2.1002.",
+      "Text": "PnP PowerShell and an app registration for it, for the SharePoint Online part of MP.NIS2.1002 and for MP.NIS2.1034.",
       "Command": "Install-Module PnP.PowerShell -Scope CurrentUser",
       "Url": "https://maester.dev/docs/connect-maester#connect-to-sharepoint-online-optional"
     },
     {
-      "Text": "Licences for what the tests read: Microsoft Entra ID P2 or ID Governance for MP.NIS2.1001 and 1009, Entra ID P2 for 1017, Entra ID P1 for 1003, 1006, 1012, 1013, 1014, 1016 and 1018. When Maester knows and checks the tenant's licences, a test whose licence is missing is skipped with the reason."
+      "Text": "The Az.Accounts module, for the tests that read Azure, MP.NIS2.1049, MP.NIS2.1050, MP.NIS2.1052, MP.NIS2.1060, MP.NIS2.1064, MP.NIS2.1067 to MP.NIS2.1069 and MP.NIS2.1072.",
+      "Command": "Install-Module Az.Accounts -Scope CurrentUser"
+    },
+    {
+      "Text": "The MicrosoftTeams module, for MP.NIS2.1051.",
+      "Command": "Install-Module MicrosoftTeams -Scope CurrentUser"
+    },
+    {
+      "Text": "The community ADOPS module, which Maester does not install, for the tests that read Azure DevOps, MP.NIS2.1054 to MP.NIS2.1056 and MP.NIS2.1058.",
+      "Command": "Install-Module ADOPS -Scope CurrentUser"
+    },
+    {
+      "Text": "For MP.NIS2.1057: the Maester GitHub App, which Connect-Maester offers to install for the organisation, or a token in MAESTER_GITHUB_TOKEN or GH_TOKEN.",
+      "Url": "https://maester.dev/docs/connect-maester#connect-to-github-optional"
+    },
+    {
+      "Text": "For MP.NIS2.1032: Resolve-DnsName, which Windows has, or the DnsClient-PS module elsewhere; without them, the DNS checks are skipped.",
+      "Command": "Install-Module DnsClient-PS -Scope CurrentUser"
+    },
+    {
+      "Text": "Licences for what the tests read: each test declares its own in its License attribute, and a test whose checks need different licences declares none and skips each check on its own. The README lists them, with the licences that the features read need beyond the attribute."
+    },
+    {
+      "Text": "For MP.NIS2.1019 to 1021, 1053 and 1074 to 1076: a domain controller of your Active Directory domain that Maester can reach over LDAPS, or on Windows with StartTLS, and a domain account to read it with; MP.NIS2.1053 also opens a WinRM session on each domain controller."
     }
   ],
   "Connect": {
     "Steps": [
       {
-        "Text": "Connect Maester to Microsoft Graph, Exchange Online and SharePoint Online, with the client ID of the app registration for PnP PowerShell.",
-        "Command": "Connect-Maester -Service Graph, ExchangeOnline, SharePointOnline -SharePointClientId '<client ID>'",
+        "Text": "Connect Maester to Microsoft Graph, Exchange Online, Security & Compliance PowerShell and SharePoint Online, with the client ID of the app registration for PnP PowerShell.",
+        "Command": "Connect-Maester -Service Graph, ExchangeOnline, SecurityCompliance, SharePointOnline -SharePointClientId '<client ID>'",
         "Url": "https://maester.dev/docs/connect-maester#connect-to-sharepoint-online-optional"
+      },
+      {
+        "Text": "For the Active Directory tests, add ActiveDirectory to the services of the same command, with your domain and a domain controller. Add -ActiveDirectoryCredential when the session does not run as a domain account.",
+        "Command": "Connect-Maester -Service Graph, ExchangeOnline, SecurityCompliance, SharePointOnline, ActiveDirectory -SharePointClientId '<client ID>' -ActiveDirectoryDomain '<domain>' -ActiveDirectoryServer '<domain controller>'",
+        "Url": "https://maester.dev/docs/connect-maester/ad-connection-troubleshooting"
+      },
+      {
+        "Text": "For the tests that read Microsoft Teams, Azure, Azure DevOps or GitHub, add those services to the same command, with the Azure DevOps and GitHub organisations. MP.NIS2.1053 also reads each domain controller over PowerShell remoting.",
+        "Command": "Connect-Maester -Service Graph, ExchangeOnline, SecurityCompliance, SharePointOnline, Teams, Azure, ActiveDirectory, AzureDevOps, GitHub -SharePointClientId '<client ID>' -ActiveDirectoryDomain '<domain>' -ActiveDirectoryServer '<domain controller>' -AzureDevOpsOrganization '<organisation>' -GitHubOrganization '<organisation>'",
+        "Url": "https://maester.dev/docs/connect-maester/connect-maester-advanced"
       }
     ],
     "Notes": [
       "The pack only reads. It declares no change to the tenant.",
       "Without SharePoint Online, MP.NIS2.1002 cannot pass, as it needs both of its checks: it still fails when CISA.MS.AAD.8.1 fails.",
-      "With Maester's service checks on, the default, MP.NIS2.1011 and MP.NIS2.1015 are skipped before they run when Exchange Online is not connected.",
-      "Connect Microsoft Graph, Exchange Online and SharePoint Online to the same tenant, in a fresh PowerShell session: MP.NIS2.1015 reads the shared mailboxes in Exchange Online and their accounts in Microsoft Graph, and does not count an account that Graph does not return."
+      "With Maester's service checks on, the default, the tests that read Exchange Online or Security & Compliance PowerShell are skipped before they run when that service is not connected.",
+      "Connect Microsoft Graph, Exchange Online and SharePoint Online to the same tenant, in a fresh PowerShell session: MP.NIS2.1015 reads the shared mailboxes in Exchange Online and their accounts in Microsoft Graph, and does not count an account that Graph does not return.",
+      "Maester connects Active Directory only when Connect-Maester names it: without that connection, it reports MP.NIS2.1019 to 1021, 1053 and 1074 to 1076 as Not run (OptInServiceNotConnected), not as skipped. The Active Directory tests read only the domain of the domain controller they reach.",
+      "Connect-Maester does not ask for five permissions: AttackSimulation.Read.All (MP.NIS2.1045, 1063), PrivilegedEligibilitySchedule.Read.AzureADGroup (1047, 1066, 1071), PrivilegedAssignmentSchedule.Read.AzureADGroup (1066), Agreement.Read.All and AgreementAcceptance.Read.All (1062). Delegated, consent them once for the app Maester signs in with, as the README shows; app-only, give them to the app."
     ]
   },
   "Run": {
@@ -65,16 +97,138 @@
         "Text": "Minutes of inactivity after which your policy ends a session, from 1 to 1440. MP.NIS2.1005 passes it to DISA.V-273867."
       },
       {
+        "Name": "Nis2.KrbtgtRotationDays",
+        "Default": "none",
+        "Text": "Days after which your policy changes the password of the krbtgt account of the Active Directory domain, from 1 to 3650. MP.NIS2.1019 passes it to AD-KRBTGT-01."
+      },
+      {
+        "Name": "Nis2.ComputerInactiveDays",
+        "Default": "none",
+        "Text": "Days without a logon after which your policy deactivates a computer account of the Active Directory domain, from 14 to 365. MP.NIS2.1021 passes it to AD-DCOMP-06."
+      },
+      {
+        "Name": "Nis2.PatchInstallDays",
+        "Default": "none",
+        "Text": "Days from the release of a quality update by which your policy has it installed on Windows workstations, from 1 to 365. MP.NIS2.1028 passes it to ASD.ISM-1695."
+      },
+      {
+        "Name": "Nis2.AppCertificateValidityDays",
+        "Default": "none",
+        "Text": "Days of validity beyond which your key management policy does not allow a certificate of an app registration, from 1 to 3650. MP.NIS2.1039 passes it to MT.1198."
+      },
+      {
+        "Name": "Nis2.EntraLogCategories",
+        "Default": "AuditLogs and the four categories of sign-in logs below",
+        "Text": "Categories of Microsoft Entra logs that your logging policy keeps outside Microsoft Entra ID. MP.NIS2.1049 passes them to CISA.MS.AAD.4.1; by default AuditLogs, SignInLogs, NonInteractiveUserSignInLogs, ServicePrincipalSignInLogs and ManagedIdentitySignInLogs."
+      },
+      {
+        "Name": "Nis2.CriticalVulnerabilityDays",
+        "Default": "none",
+        "Text": "Days after its publication beyond which your policy counts a critical vulnerability still open on a device as not addressed, from 1 to 365. MP.NIS2.1044 reads it."
+      },
+      {
+        "Name": "Nis2.AttackSimulationIntervalDays",
+        "Default": "none",
+        "Text": "Days within which your awareness programme runs an attack simulation, from 1 to 730. MP.NIS2.1045 reads it."
+      },
+      {
+        "Name": "Nis2.AccessReviewIntervalDays",
+        "Default": "none",
+        "Text": "Days within which your access control policy has access rights reviewed, from 1 to 730. MP.NIS2.1046 reads it."
+      },
+      {
+        "Name": "Nis2.AdminWorkstationGroupId",
+        "Default": "none",
+        "Text": "Object ID of the Microsoft Entra group whose device members are your administration workstations. MP.NIS2.1047 and MP.NIS2.1059 read it."
+      },
+      {
+        "Name": "Nis2.DeviceSyncDays",
+        "Default": "none",
+        "Text": "Days without a sync after which your inventory no longer counts a device managed by Intune as up to date, from 1 to 365. MP.NIS2.1048 reads it."
+      },
+      {
+        "Name": "Nis2.BackupScopes",
+        "Default": "none",
+        "Text": "Scopes that your backup plan protects with Azure Backup: AzureVirtualMachines. MP.NIS2.1060 reads it."
+      },
+      {
+        "Name": "Nis2.RetentionPeriods",
+        "Default": "none",
+        "Text": "Minimum number of days that your documentation policy sets for each location, as Location=Days, the location among Exchange, SharePoint, OneDrive, Microsoft365Groups, TeamsChats and TeamsChannels, and the days from 1 to 36500. MP.NIS2.1061 reads it."
+      },
+      {
+        "Name": "Nis2.SecurityPolicyAgreementId",
+        "Default": "none",
+        "Text": "Object ID of the Microsoft Entra terms of use agreement that presents your policy on the security of network and information systems. MP.NIS2.1062 reads it."
+      },
+      {
+        "Name": "Nis2.BackupRetentionDays",
+        "Default": "none",
+        "Text": "Minimum retention, in days, that your backup policies configure for their recovery points, from 1 to 36500. MP.NIS2.1064 reads it."
+      },
+      {
+        "Name": "Nis2.UpdatePilotGroupId",
+        "Default": "none",
+        "Text": "Object ID of the Microsoft Entra group whose devices test Windows quality updates before your other devices. MP.NIS2.1065 reads it."
+      },
+      {
+        "Name": "Nis2.AwarenessIntervalDays",
+        "Default": "none",
+        "Text": "Days within which your awareness programme repeats its activities, from 1 to 730. MP.NIS2.1063 reads it."
+      },
+      {
+        "Name": "Nis2.ServiceProviderGroupId",
+        "Default": "none",
+        "Text": "Object ID of the Microsoft Entra group whose membership gives your service providers their access. MP.NIS2.1066 reads it."
+      },
+      {
+        "Name": "Nis2.CriticalResourceTag",
+        "Default": "none",
+        "Text": "Tag that marks your critical Azure resources, as Name=Value. MP.NIS2.1067 reads it."
+      },
+      {
+        "Name": "Nis2.SubscriptionEnvironments",
+        "Default": "none",
+        "Text": "Your Azure subscriptions, each as SubscriptionId=Production or SubscriptionId=NonProduction, NonProduction standing for development and test. MP.NIS2.1068 reads it."
+      },
+      {
+        "Name": "Nis2.MinimumTlsVersion",
+        "Default": "none",
+        "Text": "Oldest TLS version your Azure services may accept, 1.2 or 1.3. MP.NIS2.1069 reads it."
+      },
+      {
+        "Name": "Nis2.PrivilegedAccessReviewDays",
+        "Default": "none",
+        "Text": "Days within which your access control policy has the access rights of privileged accounts reviewed, from 1 to 730. MP.NIS2.1070 reads it."
+      },
+      {
+        "Name": "Nis2.IncompatibleRoles",
+        "Default": "none",
+        "Text": "Pairs of Microsoft Entra roles that your segregation of duties keeps apart, each as RoleTemplateId|RoleTemplateId. MP.NIS2.1071 reads it."
+      },
+      {
+        "Name": "Nis2.BackupStorageRedundancy",
+        "Default": "none",
+        "Text": "Least storage redundancy your backup copies need, ZoneRedundant or GeoRedundant. MP.NIS2.1072 reads it."
+      },
+      {
+        "Name": "Nis2.AuthenticationStrengthByClass",
+        "Default": "none",
+        "Text": "For each class of assets, TargetId=AuthenticationStrengthId: the application ID or group object ID that stands for the class, and the authentication strength it needs. MP.NIS2.1073 reads it."
+      },
+      {
         "Name": "EmergencyAccessAccounts",
         "Default": "none",
         "Text": "Maester's own setting. CIS.M365.5.3.1, run by MP.NIS2.1001, accepts a permanent Global Administrator assignment for up to two user accounts listed here."
       }
     ],
     "Notes": [
-      "The Regulation sets none of these values, so the pack has no defaults. Declare yours in the GlobalSettings of maester-config.json: { \"GlobalSettings\": { \"Nis2.InactiveDays\": <days>, \"Nis2.LockoutThreshold\": <attempts>, \"Nis2.IdleSessionMinutes\": <minutes> } }. A test that gets no value is skipped, and its reason names the setting. A value that is not a whole number stops the run.",
+      "The Regulation sets none of these values, so the pack has no defaults, except Nis2.EntraLogCategories. Declare yours in the GlobalSettings of maester-config.json: the README shows them all in one example. A test that gets no value is skipped, and its reason names the setting. A value that is not a whole number stops the run.",
+      "For the Active Directory tests, add \"Nis2.KrbtgtRotationDays\": <days> and \"Nis2.ComputerInactiveDays\": <days> to the same GlobalSettings. A value outside the range of its setting ends the test in error. MP.NIS2.1021 asks for investigation, never fails, and lists an enabled computer that has never logged on whatever the period.",
       "MP.NIS2.1003 and MP.NIS2.1005 run checks that Maester marks as preview, so they are preview tests too: they run when the pack is named with -Pack, when their ID is named, or with -IncludePreview.",
       "MP.NIS2.1008 is skipped with Microsoft's default user consent settings, as its check leaves the mail client policy that Microsoft enables by default to a manual review, and MP.NIS2.1015 is skipped when the tenant has no shared mailbox. A skip is not a pass: see the test pages.",
-      "A result is technical evidence for the points its test names, in the scope its checks read. The framework keeps the 29 entries of section 11 that a Microsoft environment can show; the 12 that only organisational measures can meet are outside the pack and are evidenced by other means. From Maester 3.1.0-preview20, the report also lists the entries that no test checks.",
+      "A result is technical evidence for the points its test names, in the scope its checks read. The two frameworks list all 324 entries of the 13 sections; the 188 that only organisational measures can meet and the 11 that lie outside the Microsoft environment have no test and carry a title that says so. From Maester 3.1.0-preview20, the report also lists the entries that no test checks.",
+      "A run with no failure does not mean that the Regulation, or even one of these sections, is met. A result covers the Microsoft tenant that the run connects to and, for the Active Directory tests, the domain that the run reads: other identity providers, directories, tenants or systems that an organisation uses have to be evidenced for the same points by other means.",
       "Results hold names of accounts and policies from the tenant. Treat the report as internal."
     ]
   },
@@ -86,13 +240,16 @@
       "ManagedIdentity": true,
       "WorkloadIdentity": true
     },
-    "Text": "Give the app the Microsoft Graph application permissions in Uses.GraphScopes and connect it to Graph before Invoke-Maester. With only these, Maester warns that most of its own default permissions are missing, which concerns its built-in tests, and it cannot read licences, so it does not skip a test for a missing licence, unless the tenant's service plans are declared under Environment.Licenses in maester-config.json, such as AAD_PREMIUM and AAD_PREMIUM_P2. To run Maester's own tests as well, add the permissions its documentation lists for app-only access.",
+    "Text": "Give the app the Microsoft Graph application permissions in Uses.GraphScopes and connect it to Graph before Invoke-Maester. With only these, Maester warns that most of its own default permissions are missing, which concerns its built-in tests. It reads the licences of the tenant with LicenseAssignment.Read.All, which Uses.GraphScopes lists. To run Maester's own tests as well, add the permissions its documentation lists for app-only access.",
     "OtherRoles": [
-      "SharePoint Online, for MP.NIS2.1002: the SharePoint application permission Sites.FullControl.All, a certificate in the current user's Windows certificate store and the SharePoint admin URL, as Maester's documentation describes for app-only access. Without that connection, the test cannot pass.",
+      "SharePoint Online, for MP.NIS2.1002 and MP.NIS2.1034: the SharePoint application permission Sites.FullControl.All, a certificate in the current user's Windows certificate store and the SharePoint admin URL, as Maester's documentation describes. Without that connection, the test cannot pass.",
       "Microsoft Graph Directory.Read.All, if MP.NIS2.1003 ends in the error \"Neither tenant is B2C or tenant doesn't have premium license\": Microsoft documents that reading sign-in activity needs it to get the tenant's licence information when that is not cached.",
       "Exchange Online, for MP.NIS2.1011 and MP.NIS2.1015: the Exchange.ManageAsApp application permission, and the app's service principal registered in Exchange Online with New-ServicePrincipal, whose -ObjectId is the object ID of the enterprise application, not that of the app registration.",
       "For that service principal, the View-Only Configuration and View-Only Recipients roles, given with New-ManagementRoleAssignment -App, and no Microsoft Entra role. Tested with these two roles. With View-Only Configuration alone, MP.NIS2.1015 ends in error, because Get-EXOMailbox returns 401.",
-      "In place of the two Exchange roles, Global Reader also works, as Maester's documentation describes, with two effects: it gives the app Microsoft Graph reads that the seven permissions do not, such as licences, and a permanent assignment lists the app itself in the details of MP.NIS2.1001."
+      "In place of the two Exchange roles, Global Reader also works, as Maester's documentation describes, with two effects: it gives the app Microsoft Graph reads beyond those of Uses.GraphScopes, and a permanent assignment lists the app itself in the details of MP.NIS2.1001.",
+      "Active Directory, for MP.NIS2.1019 to 1021, 1053 and 1074 to 1076: app-only does not apply. Maester reads the domain over LDAP with the account Connect-Maester binds, a member of Domain Users in the lab; MP.NIS2.1053 opens a WinRM session on each domain controller, and 1074 reads SYSVOL over SMB.",
+      "Security & Compliance PowerShell, for MP.NIS2.1023, 1040, 1041 and 1061: run Connect-IPPSSession with the app ID, the certificate and the organisation before Invoke-Maester. Tested with the Security Reader role group, and for 1061 a role group with View-Only Retention Management.",
+      "The tests added in 0.3.0 were run app-only on 14 December 2026, except those of Azure DevOps and MP.NIS2.1051: the README says, under Permissions, what the app had and where the results differed from delegated."
     ],
     "Command": "Connect-MgGraph -ClientId <app id> -TenantId <tenant id> -CertificateThumbprint <thumbprint> -NoWelcome\nConnect-ExchangeOnline -AppId <app id> -CertificateThumbprint <thumbprint> -Organization <tenant>.onmicrosoft.com -ShowBanner:$false\nConnect-Maester -Service SharePointOnline -SharePointClientId <app id> -SharePointCertificateThumbprint <thumbprint> -TenantId <tenant id> -SharePointAdminUrl https://<tenant>-admin.sharepoint.com\nInvoke-Maester -Pack NIS2 -SkipBuiltIn -NonInteractive",
     "More": "https://maester.dev/docs/connect-maester/connect-maester-advanced"
@@ -105,6 +262,10 @@
     {
       "Text": "Maester Packs",
       "Url": "https://maester.dev/docs/packs"
+    },
+    {
+      "Text": "Entries without a test, and what to show instead",
+      "Url": "https://github.com/julien-ly/maester-pack-nis2#entries-without-a-test"
     }
   ],
   "Support": {

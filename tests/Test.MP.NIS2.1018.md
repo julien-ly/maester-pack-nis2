@@ -9,7 +9,11 @@ This test runs the built-in check [CIS.M365.5.2.2.5](https://maester.dev/docs/te
 - roles other than these 15, and the roles that Conditional Access is not enforced for: Microsoft documents that it is enforced for built-in roles, and not for roles scoped to an administrative unit nor for custom roles;
 - the unique authentication information that the point also asks for.
 
-**What a fail means.** No enabled policy meets these conditions. Microsoft's article on phishing-resistant multifactor authentication for administrators lists 14 of these roles, without Global Reader, so a policy that follows it as it is fails the check. Seen in a lab tenant, the built-in **Phishing-resistant MFA** strength allows exactly these three combinations. Microsoft documents that it updates built-in strengths when new methods become available: if it adds one to this strength, a policy that uses it fails the check until the check is updated. Read the check's own result under **What Maester found**.
+Identities and sign-ins outside this Microsoft Entra tenant, such as accounts in another identity provider or directory, are not read.
+
+**What a fail means.** No enabled policy meets these conditions. Microsoft's article on phishing-resistant multifactor authentication for administrators lists 14 of these roles, without Global Reader, so a policy that follows it as it is fails the check. Seen in a live tenant used as a lab, the built-in **Phishing-resistant MFA** strength allows exactly these three combinations. Microsoft documents that it updates built-in strengths when new methods become available: if it adds one to this strength, a policy that uses it fails the check until the check is updated. Read the check's own result under **What Maester found**.
+
+**What to keep.** A download of the sign-in logs, in the Microsoft Entra admin center under Entra ID > Monitoring & health > Sign-in logs > Download, shows for each sign-in which Conditional Access policies applied, which the check does not read. Choose JSON to keep the results of report-only policies too.
 
 #### Remediation action
 

@@ -18,6 +18,17 @@ body:
       placeholder: The pack version from Get-MtPack, and the Maester version
     validations:
       required: true
+  - type: input
+    id: tenant
+    attributes:
+      label: Tenant type
+      description: Licences, such as Business Premium, E3 or E5; cloud only or synchronised from Active Directory; roughly how many users.
+      placeholder: E3, synchronised, about 2,000 users
+  - type: textarea
+    id: portal
+    attributes:
+      label: What the portal shows, masked
+      description: The setting as the admin center shows it or, for an Active Directory test, as your directory tools show it.
   - type: textarea
     id: result
     attributes:

@@ -18,9 +18,11 @@ A policy that applies only to risky sign-ins or risky users is not counted. Cond
 - the methods an authentication strength allows: Microsoft documents that a strength does not always grant the multifactor authentication claim, and its `requirementsSatisfied` property says whether it does;
 - roles other than these 15. Microsoft documents that Conditional Access policies are enforced for built-in roles, and not for roles scoped to an administrative unit nor for custom roles.
 
-Nor does a pass show the identification and authorisation procedures that the point also asks for, or administration accounts outside Microsoft Entra ID.
+Nor does a pass show the identification and authorisation procedures that the point also asks for. Identities and sign-ins outside this Microsoft Entra tenant, such as accounts in another identity provider or directory, are not read.
 
 **What a fail means.** No enabled policy meets all the conditions above, for instance because it leaves out Global Reader or targets all users. Read the check's own result under **What Maester found**.
+
+**What to keep.** A download of the sign-in logs, in the Microsoft Entra admin center under Entra ID > Monitoring & health > Sign-in logs > Download, shows for each sign-in which Conditional Access policies applied, which the check does not read. Choose JSON to keep the results of report-only policies too.
 
 #### Remediation action
 

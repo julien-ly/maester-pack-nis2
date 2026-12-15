@@ -1,0 +1,23 @@
+Point 6.6.1(a) of the Annex to Commission Implementing Regulation (EU) 2024/2690 asks that the relevant entities ensure, through procedures, that security patches are applied within a reasonable time after they become available.
+
+This test runs one built-in check, [ASD.ISM-1695](https://maester.dev/docs/tests/ASD.ISM-1695), which reads the Windows update rings of Microsoft Intune and passes when at least one assigned ring does not pause quality updates, sets a deadline for them, and its deferral, deadline and grace period add up to no more than `Nis2.PatchInstallDays` days.
+
+The test takes the verdict of the check: it is skipped when the check does not reach a verdict, such as for a missing licence or connection, and ends in error when the check does. The Regulation sets no value: the test passes the value of `Nis2.PatchInstallDays` to the check as `MaximumInstallDelayDays`, from 1 to 365, and is skipped when it gets no value.
+
+**What a pass supports.** Windows workstations in that ring are set to install quality updates, security patches included, within the entity's period. Not that devices installed them: the check reads the configuration of the ring, not an installation history. Nor the other rings, nor devices updated by Windows Autopatch or another tool, nor other operating systems and software. A ring assigned only through an exclusion is counted as assigned in Maester 3.0.0. This is technical evidence for 6.6.1(a), within that scope. Devices that Microsoft Intune does not manage, and systems outside this Microsoft 365 tenant, are not read.
+
+**Interpretation.** The point asks that patches be applied within a reasonable time. The check reads the deferral, deadline and grace period configured in the rings, not the updates installed: reading the configured period in place of the patches applied is ours.
+
+**What a fail means.** No assigned update ring installs quality updates within the declared number of days. Read the results of the check under **What Maester found**.
+
+#### Remediation action
+
+Follow the remediation of [ASD.ISM-1695](https://maester.dev/docs/tests/ASD.ISM-1695).
+
+#### Related links
+
+- [Commission Implementing Regulation (EU) 2024/2690, Annex, point 6.6.1](https://eur-lex.europa.eu/eli/reg_impl/2024/2690/oj)
+- [ASD.ISM-1695 on maester.dev](https://maester.dev/docs/tests/ASD.ISM-1695)
+
+<!--- Results --->
+%TestResult%

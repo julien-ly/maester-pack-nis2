@@ -16,9 +16,13 @@ Conditional Access needs Microsoft Entra ID P1.
 - an authentication strength, terms of use or a custom control offered as an alternative to the device;
 - for a policy that targets roles rather than all users, roles other than these 14, such as Global Reader, and the role assignments that such a policy does not apply to: Microsoft documents that Conditional Access is enforced for built-in roles, and not for roles scoped to an administrative unit nor for custom roles.
 
-Nor does a pass show how the use of these systems is controlled, or administration systems outside Microsoft Entra ID, such as those of an on-premises directory.
+Nor does a pass show how the use of these systems is controlled, or administration systems outside Microsoft Entra ID, such as those of an on-premises directory. Identities and sign-ins outside this Microsoft Entra tenant, such as accounts in another identity provider or directory, are not read.
+
+**Interpretation.** The point names system administration systems; the check reads the devices that these roles must sign in from. Reading those devices as the administration systems of the point is ours: an entity can use other systems for administration.
 
 **What a fail means.** No enabled policy meets these conditions. Read the check's own result under **What Maester found**.
+
+**What to keep.** A download of the sign-in logs, in the Microsoft Entra admin center under Entra ID > Monitoring & health > Sign-in logs > Download, shows for each sign-in which Conditional Access policies applied, which the check does not read. Choose JSON to keep the results of report-only policies too.
 
 #### Remediation action
 

@@ -45,5 +45,6 @@
     }
 
     # The threshold only: 0 turns off the lockout duration check, which a TestSettings entry for CIS.M365.5.2.3.8 can turn on.
-    Invoke-MtNis2BuiltInCheck -Id 'CIS.M365.5.2.3.8' -Parameter @{ MaximumLockoutThreshold = $LockoutThreshold; MinimumLockoutDurationSeconds = 0 } -Reading "A pass supports the blocking part of point 11.6.2(d) for Microsoft Entra sign-ins: the smart lockout threshold is at most $LockoutThreshold failed sign-ins."
+    $attempts = if ($LockoutThreshold -eq 1) { '1 failed sign-in' } else { "$LockoutThreshold failed sign-ins" }
+    Invoke-MtNis2BuiltInCheck -Id 'CIS.M365.5.2.3.8' -Parameter @{ MaximumLockoutThreshold = $LockoutThreshold; MinimumLockoutDurationSeconds = 0 } -Reading "A pass supports the blocking part of point 11.6.2(d) for Microsoft Entra sign-ins: the smart lockout threshold is at most $attempts."
 }

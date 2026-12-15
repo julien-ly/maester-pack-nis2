@@ -14,9 +14,11 @@ Conditional Access needs Microsoft Entra ID P1.
 - the conditions of the policy, such as platforms or locations;
 - how its grant controls combine: a policy that accepts multifactor authentication or another control, such as a compliant device, passes.
 
-Encryption, the other part of the point, is not read.
+Encryption, the other part of the point, is not read. Identities and sign-ins outside this Microsoft Entra tenant, such as accounts in another identity provider or directory, are not read.
 
 **What a fail means.** No enabled policy meets these conditions. The check expects multifactor authentication, which goes beyond the wording of the point: where these sign-ins take a password only, the check fails, and access to these systems is still authenticated. Read the check's own result under **What Maester found**.
+
+**What to keep.** A download of the sign-in logs, in the Microsoft Entra admin center under Entra ID > Monitoring & health > Sign-in logs > Download, shows for each sign-in which Conditional Access policies applied, which the check does not read. Choose JSON to keep the results of report-only policies too.
 
 #### Remediation action
 

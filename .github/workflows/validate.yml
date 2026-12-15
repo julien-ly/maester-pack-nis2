@@ -1,0 +1,209 @@
+name: Validate
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    env:
+      MAESTER_DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Maester 3.0.0
+        shell: pwsh
+        run: Install-Module Maester -RequiredVersion 3.0.0 -Scope CurrentUser -Force
+
+      - name: Test-MtPack, valid with a Low risk
+        shell: pwsh
+        run: |
+          $t = Test-MtPack -Path .
+          '{0} | risk {1} | {2} errors, {3} warnings, {4} findings | {5}' -f $t.IsValid, $t.Risk, @($t.Errors).Count, @($t.Warnings).Count, @($t.Findings).Count, $t.Digest
+          @($t.Errors) + @($t.Warnings) + @($t.Findings) | Where-Object { $_ } | Format-List | Out-String -Width 200
+          if (-not $t.IsValid -or $t.Risk -ne 'Low') { throw 'The pack must be valid, with a Low risk.' }
+
+      - name: Guide against its schema (Maester 3.0.0)
+        shell: pwsh
+        run: |
+          # The schema at the commit of tag 3.0.0 of maester365/maester; Test-MtPack does not check the guide against it.
+          $uri = 'https://raw.githubusercontent.com/maester365/maester/c176c6631ed37fcd3bfbc8ae2182d45a05888a3c/website/public/schemas/maester-pack-guide-1.0.json'
+          $schema = Join-Path ([IO.Path]::GetTempPath()) 'maester-pack-guide-1.0.json'
+          Invoke-WebRequest -Uri $uri -OutFile $schema
+          $ok = Test-Json -Json (Get-Content -Raw ./maester-pack.guide.json) -SchemaFile $schema -ErrorVariable errs -ErrorAction SilentlyContinue
+          @($errs) | ForEach-Object { $_.Exception.Message }
+          if (-not $ok) { throw "maester-pack.guide.json does not validate against its schema: $(@($errs).Count) errors." }
+          'The guide validates against its schema.'
+
+      - name: Counts quoted in the texts
+        shell: pwsh
+        run: |
+          # Every framework file of the pack: one key per file, each shown in full on a coverage page up to 300 entries.
+          $frameworks = @(Get-ChildItem tests/frameworks -Filter '*.json' | Sort-Object Name | ForEach-Object { Get-Content $_.FullName -Raw | ConvertFrom-Json })
+          $requirements = @($frameworks | ForEach-Object { $_.Requirements })
+          $keyOf = @{}
+          $count = @{}
+          foreach ($fw in $frameworks) {
+              $count[[string]$fw.Framework] = @($fw.Requirements).Count
+              foreach ($r in $fw.Requirements) { $keyOf[[string]$r.Id] = [string]$fw.Framework }
+          }
+          $otherKey = @($frameworks | ForEach-Object { [string]$_.Framework } | Where-Object { $_ -ne 'eu-2024-2690' })[0]
+          $ids = @($requirements | ForEach-Object { [string]$_.Id })
+          $organisationalIds = @($requirements | Where-Object { $_.PSObject.Properties['Title'] -and [string]$_.Title -like 'Organisational:*' } | ForEach-Object { [string]$_.Id })
+          $outsideIds = @($requirements | Where-Object { $_.PSObject.Properties['Title'] -and [string]$_.Title -like 'Outside the Microsoft environment:*' } | ForEach-Object { [string]$_.Id })
+          $tests = @(Get-ChildItem tests -Filter 'Test.MP.NIS2.*.ps1')
+          $parsed = @(foreach ($f in $tests) {
+              $parseErrors = $null
+              $ast = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$parseErrors)
+              if ($parseErrors) { throw "$($f.Name): $($parseErrors[0].Message)" }
+              $attr = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AttributeAst] -and $n.TypeName.Name -eq 'MaesterTest' }, $true)) | Select-Object -First 1
+              if (-not $attr) { throw "$($f.Name): no MaesterTest attribute." }
+              $named = @{}
+              foreach ($a in $attr.NamedArguments) { $named[$a.ArgumentName] = $a.Argument }
+              $controls = @(if ($named['Control']) { $named['Control'].FindAll({ param($n) $n -is [System.Management.Automation.Language.StringConstantExpressionAst] }, $true) | ForEach-Object { [string]$_.Value } })
+              [pscustomobject]@{ File = $f.Name; Id = [string]$named['Id'].Value; Controls = @($controls | Where-Object { $_ -match '^eu-2024-2690[a-z0-9-]*:' } | ForEach-Object { $_ -replace '^[^:]+:', '' }); Keyed = @($controls | Where-Object { $_ -match '^eu-2024-2690[a-z0-9-]*:' }) }
+          })
+          foreach ($p in $parsed) { if ("Test.$($p.Id).ps1" -ne $p.File) { throw "$($p.File) declares the ID $($p.Id)." } }
+          $duplicates = @($parsed | Group-Object Id | Where-Object Count -gt 1 | ForEach-Object Name)
+          if ($duplicates) { throw "Test IDs used twice: $($duplicates -join ', ')" }
+          $cited = @($parsed | ForEach-Object { $_.Controls }) | Sort-Object -Unique
+          $entries = $ids.Count
+          $organisational = $organisationalIds.Count
+          $outsideCount = $outsideIds.Count
+          $tested = @($cited | Where-Object { $_ -in $ids }).Count
+          $untestedIds = @($ids | Where-Object { $_ -notin $cited })
+          "Framework: $entries entries, $organisational organisational, $outsideCount outside the Microsoft environment; $tested with a test; $($tests.Count) tests."
+          foreach ($key in $count.Keys) { if ($count[$key] -gt 300) { throw "The framework $key lists $($count[$key]) entries, above the 300 that Get-MtResultFramework shows on a coverage page." } }
+          $wrongKey = @($parsed | ForEach-Object { $p = $_; $p.Keyed | Where-Object { $id = $_ -replace '^[^:]+:', ''; $keyOf.ContainsKey($id) -and ($_ -replace ':.*$', '') -ne $keyOf[$id] } | ForEach-Object { "$($p.Id): $_" } })
+          if ($wrongKey) { throw "Entries named under another framework than their own: $($wrongKey -join ', ')" }
+          $outside = @($cited | Where-Object { $_ -notin $ids })
+          if ($outside) { throw "Points named by tests but missing from the framework: $($outside -join ', ')" }
+          $organisationalTested = @(@($organisationalIds) + @($outsideIds) | Where-Object { $_ -in $cited })
+          if ($organisationalTested) { throw "Organisational entries, or entries outside the Microsoft environment, with a test: $($organisationalTested -join ', ')" }
+          $manifest = Get-Content maester-pack.json -Raw | ConvertFrom-Json
+          $guide = Get-Content maester-pack.guide.json -Raw | ConvertFrom-Json
+          $readme = Get-Content README.md -Raw
+          $notes = @($guide.Run.Notes) -join ' '
+          $checks = @(
+              @{ Where = 'Description of maester-pack.json'; Text = $manifest.Description; Pattern = '(\d+)\s+of\s+(?:its\s+)?(\d+)\s+entries'; Expected = @($tested, $entries) }
+              @{ Where = 'Summary of the guide'; Text = $guide.Summary; Pattern = '(\d+)\s+of\s+(?:its\s+)?(\d+)\s+entries'; Expected = @($tested, $entries); Optional = $true }
+              @{ Where = 'Run notes of the guide, framework'; Text = $notes; Pattern = 'list\s+all\s+(\d+)\s+entries'; Expected = @($entries) }
+              @{ Where = 'Run notes of the guide, organisational entries'; Text = $notes; Pattern = 'the\s+(\d+)\s+that\s+only\s+organisational'; Expected = @($organisational) }
+              @{ Where = 'Run notes of the guide, entries outside the Microsoft environment'; Text = $notes; Pattern = 'the\s+(\d+)\s+that\s+lie\s+outside\s+the\s+Microsoft'; Expected = @($outsideCount) }
+              @{ Where = 'README, first paragraph'; Text = $readme; Pattern = 'list\s+all\s+(\d+)\s+entries\s+of\s+these\s+sections'; Expected = @($entries) }
+              @{ Where = 'README, What this pack does not cover'; Text = $readme; Pattern = 'Of\s+the\s+(\d+)\s+entries\s+of\s+the\s+13\s+sections,\s+(\d+)\s+are\s+ones\s+a\s+Microsoft\s+environment\s+can\s+show,\s+and\s+(\d+)\s+of\s+those\s+have\s+a\s+test'; Expected = @($entries, ($entries - $organisational - $outsideCount), $tested) }
+              @{ Where = 'README, How the pack works'; Text = $readme; Pattern = 'lists\s+the\s+(\d+)\s+catalogue\s+entries\s+of\s+sections[^`]+`tests/frameworks/[a-z0-9.-]+\.json`\s+the\s+(\d+)\s+of'; Expected = @($count['eu-2024-2690'], $count[$otherKey]) }
+              @{ Where = 'README, How the pack works, organisational entries'; Text = $readme; Pattern = 'The\s+(\d+)\s+entries\s+that\s+only\s+organisational'; Expected = @($organisational) }
+              @{ Where = 'README, How the pack works, entries outside the Microsoft environment'; Text = $readme; Pattern = 'the\s+(\d+)\s+that\s+lie\s+outside\s+the\s+Microsoft\s+environment'; Expected = @($outsideCount) }
+              @{ Where = 'README, Entries without a test'; Text = $readme; Pattern = 'The\s+(\d+)\s+entries\s+that\s+no\s+test\s+checks'; Expected = @($untestedIds.Count) }
+              @{ Where = 'README, In the report'; Text = $readme; Pattern = 'a\s+page\s+for\s+each\s+of\s+the\s+two\s+frameworks,\s+with\s+the\s+(\d+)\s+and\s+(\d+)\s+entries'; Expected = @($count['eu-2024-2690'], $count[$otherKey]) }
+          )
+          $problems = @(foreach ($c in $checks) {
+              $m = [regex]::Match([string]$c.Text, $c.Pattern)
+              if (-not $m.Success) {
+                  if ($c.Optional) { Write-Host "$($c.Where): quotes no count." } else { "$($c.Where): the sentence with the counts was not found; update this check." }
+                  continue
+              }
+              $found = @(1..($m.Groups.Count - 1) | ForEach-Object { [int]$m.Groups[$_].Value })
+              if (($found -join ',') -ne ($c.Expected -join ',')) { "$($c.Where): says $($found -join ' and '), the files give $($c.Expected -join ' and ')." }
+          })
+          # The table of entries without a test lists exactly the entries that no test names.
+          $section = [regex]::Match($readme, '(?s)## Entries without a test\s.*?(?=\n## )').Value
+          $rows = @([regex]::Matches($section, '(?m)^\|\s*(\d+\.[0-9a-z().]+)\s*\|') | ForEach-Object { $_.Groups[1].Value })
+          $missing = @($untestedIds | Where-Object { $_ -notin $rows })
+          $extra = @($rows | Where-Object { $_ -notin $untestedIds })
+          if ($missing) { $problems += "README, Entries without a test: no row for $($missing -join ', ')." }
+          if ($extra) { $problems += "README, Entries without a test: a row for $($extra -join ', '), which a test names or the framework does not list." }
+          if ($problems) { $problems; throw 'Counts in the texts do not match the files.' }
+          'Counts match.'
+
+      - name: Classification, settings, tables and changelog
+        shell: pwsh
+        run: |
+          # Every framework file of the pack: one key per file, each shown in full on a coverage page up to 300 entries.
+          $frameworks = @(Get-ChildItem tests/frameworks -Filter '*.json' | Sort-Object Name | ForEach-Object { Get-Content $_.FullName -Raw | ConvertFrom-Json })
+          $requirements = @($frameworks | ForEach-Object { $_.Requirements })
+          $keyOf = @{}
+          $count = @{}
+          foreach ($fw in $frameworks) {
+              $count[[string]$fw.Framework] = @($fw.Requirements).Count
+              foreach ($r in $fw.Requirements) { $keyOf[[string]$r.Id] = [string]$fw.Framework }
+          }
+          $otherKey = @($frameworks | ForEach-Object { [string]$_.Framework } | Where-Object { $_ -ne 'eu-2024-2690' })[0]
+          $classification = Get-Content .github/eu-2024-2690.classification.json -Raw | ConvertFrom-Json -AsHashtable
+          $readme = Get-Content README.md -Raw
+          $manifest = Get-Content maester-pack.json -Raw | ConvertFrom-Json
+          $guide = Get-Content maester-pack.guide.json -Raw | ConvertFrom-Json
+          $changelog = Get-Content CHANGELOG.md -Raw
+          $problems = [System.Collections.Generic.List[string]]::new()
+          $tests = @(Get-ChildItem tests -Filter 'Test.MP.NIS2.*.ps1')
+          $parsed = @(foreach ($f in $tests) {
+              $ast = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$null)
+              $attr = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AttributeAst] -and $n.TypeName.Name -eq 'MaesterTest' }, $true)) | Select-Object -First 1
+              $named = @{}
+              foreach ($a in $attr.NamedArguments) { $named[$a.ArgumentName] = $a.Argument }
+              $controls = @($named['Control'].FindAll({ param($n) $n -is [System.Management.Automation.Language.StringConstantExpressionAst] }, $true) | ForEach-Object { ([string]$_.Value) -replace '^[^:]+:', '' })
+              # The setting of the pack (Namespace.Key) that a parameter reads, and its range; Maester's own settings are left out.
+              $setting = $null; $range = $null
+              foreach ($p in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.ParameterAst] }, $true)) {
+                  $name = $null; $bounds = $null
+                  foreach ($pa in $p.Attributes) {
+                      if ($pa.TypeName.Name -eq 'MaesterParameter') { $name = [string]($pa.NamedArguments | Where-Object ArgumentName -eq 'Setting').Argument.Value }
+                      if ($pa.TypeName.Name -eq 'ValidateRange') { $bounds = @($pa.PositionalArguments | ForEach-Object { [int]$_.Value }) }
+                  }
+                  if ($name -like '*.*') { $setting = $name; $range = $bounds }
+              }
+              [pscustomobject]@{ Id = [string]$named['Id'].Value; Controls = $controls; Setting = $setting; Range = $range }
+          })
+          $cited = @($parsed | ForEach-Object { $_.Controls }) | Sort-Object -Unique
+          # Classification: one nature per entry, matching the title of the framework and the table of entries without a test.
+          $ids = @($requirements | ForEach-Object { [string]$_.Id })
+          foreach ($id in $ids) { if (-not $classification.ContainsKey($id)) { $problems.Add("Classification: no nature for $id.") } }
+          foreach ($id in $classification.Keys) { if ($id -notin $ids) { $problems.Add("Classification: $id is not in the framework.") } }
+          $section = [regex]::Match($readme, '(?s)## Entries without a test\s.*?(?=\n## )').Value
+          $category = @{ O = 'Organisational:'; H = 'Outside the Microsoft environment:'; T = 'Technical, not tested yet.'; M = 'Mixed, not tested yet.' }
+          foreach ($r in $requirements) {
+              $nature = $classification[[string]$r.Id]
+              $title = if ($r.PSObject.Properties['Title']) { [string]$r.Title } else { '' }
+              if ($nature -eq 'O' -and $title -notlike 'Organisational:*') { $problems.Add("$($r.Id): organisational, without the organisational title.") }
+              if ($nature -eq 'H' -and $title -notlike 'Outside the Microsoft environment:*') { $problems.Add("$($r.Id): outside the Microsoft environment, without that title.") }
+              if ($nature -in 'T', 'M' -and $title) { $problems.Add("$($r.Id): technical or mixed, with a title.") }
+              if ($nature -in 'O', 'H' -and $r.Id -in $cited) { $problems.Add("$($r.Id): has a test, but its nature is $nature.") }
+              if ($r.Id -notin $cited) {
+                  $row = [regex]::Match($section, '(?m)^\|\s*' + [regex]::Escape([string]$r.Id) + '\s*\|[^|]*\|\s*([^|]*)\|').Groups[1].Value
+                  if (-not ($row.StartsWith($category[$nature]) -or (($nature -in @('T', 'M')) -and $row.StartsWith(($category[$nature] -replace 'not tested yet', 'test in progress'))))) { $problems.Add("README, Entries without a test, $($r.Id): the category does not say $nature.") }
+              }
+          }
+          # Settings: the bounds of each test, the manifest, the README and the guide agree.
+          foreach ($t in @($parsed | Where-Object Setting)) {
+              if (-not $manifest.Settings.PSObject.Properties[$t.Setting]) { $problems.Add("$($t.Id): $($t.Setting) is not in maester-pack.json."); continue }
+              $row = [regex]::Match($readme, '(?m)^\|\s*`' + [regex]::Escape($t.Setting) + '`\s*\|.*\|\s*([^|]+?)\s*\|\s*$').Groups[1].Value
+              $option = [string](@($guide.Run.Options) | Where-Object Name -eq $t.Setting | Select-Object -First 1).Text
+              if ($t.Range) {
+                  $want = "$($t.Range[0]) to $($t.Range[1])"
+                  if ($row -ne $want) { $problems.Add("README, Settings, $($t.Setting): says '$row', the test gives $want.") }
+                  if ($option -notmatch ('from\s+' + $t.Range[0] + '\s+to\s+' + $t.Range[1] + '\b')) { $problems.Add("Guide, options, $($t.Setting): the range is not $want.") }
+                  if ([string]$manifest.Settings.($t.Setting).Description -notmatch ('from\s+' + $t.Range[0] + '\s+to\s+' + $t.Range[1] + '\b')) { $problems.Add("maester-pack.json, $($t.Setting): the range is not $want.") }
+              } elseif (-not $row) { $problems.Add("README, Settings: no row for $($t.Setting).") }
+          }
+          # Every test has a row under Verification and under Permissions.
+          $verification = [regex]::Match($readme, '(?s)## Verification\s.*?(?=\n## )').Value
+          $permissions = [regex]::Match($readme, '(?s)## Permissions\s.*?(?=\n## )').Value
+          foreach ($t in $parsed) {
+              if ($verification -notmatch ('(?m)^\|\s*`' + [regex]::Escape($t.Id) + '`')) { $problems.Add("README, Verification: no row for $($t.Id).") }
+              if ($permissions -notmatch [regex]::Escape('`' + $t.Id + '`')) { $problems.Add("README, Permissions: no row for $($t.Id).") }
+          }
+          # The counts of the latest version in the changelog.
+          $latest = [regex]::Match($changelog, '(?s)\n## \d+\.\d+\.\d+.*?(?=\n## |\z)').Value
+          $m = [regex]::Match($latest, '(\d+)\s+of\s+the\s+(\d+)\s+entries\s+have\s+a\s+test')
+          $tested = @($cited | Where-Object { $_ -in $ids }).Count
+          if (-not $m.Success) { $problems.Add('CHANGELOG: the sentence with the counts was not found; update this check.') }
+          elseif (([int]$m.Groups[1].Value) -ne $tested -or ([int]$m.Groups[2].Value) -ne $ids.Count) { $problems.Add("CHANGELOG: says $($m.Groups[1].Value) of $($m.Groups[2].Value), the files give $tested of $($ids.Count).") }
+          if ($problems) { $problems; throw 'The classification, the settings or the tables do not match the files.' }
+          'Classification, settings and tables match.'

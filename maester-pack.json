@@ -3,8 +3,8 @@
   "Id": "julien-ly.nis2-ir",
   "Guid": "22112a39-ef70-4276-a41f-eb3f1fcfd6d9",
   "Name": "NIS2 Implementing Regulation (EU) 2024/2690, technical evidence",
-  "Description": "Maps Maester checks to section 11 (access control), Microsoft side: 17 of 29 entries so far. A result is technical evidence for the points its test names; it never says that an organisation complies. Some tests need Exchange Online or SharePoint (PnP). Not made by the European Commission or ENISA.",
-  "Version": "0.2.0",
+  "Description": "Maps Maester checks and its own reads to the 13 sections of the Annex, Microsoft side: 70 of 324 entries have a test. A result is technical evidence for the points its test names; it never says that an organisation complies. Some need more than Graph. Not made by the European Commission or ENISA.",
+  "Version": "0.3.0",
   "Publisher": "julien-ly",
   "License": "MIT",
   "Homepage": "https://github.com/julien-ly/maester-pack-nis2",
@@ -32,21 +32,147 @@
     "Nis2.IdleSessionMinutes": {
       "Type": "int",
       "Description": "Minutes of inactivity after which the entity ends a session (11.6.2(e)), from 1 to 1440. MP.NIS2.1005 is skipped when it gets no value."
+    },
+    "Nis2.KrbtgtRotationDays": {
+      "Type": "int",
+      "Description": "Days after which the entity changes the password of the krbtgt account of its Active Directory domain (11.6.2(c)), from 1 to 3650. MP.NIS2.1019 is skipped when it gets no value."
+    },
+    "Nis2.ComputerInactiveDays": {
+      "Type": "int",
+      "Description": "Days without a logon after which the entity deactivates a computer account of its Active Directory domain (11.5.4), from 14 to 365. MP.NIS2.1021 is skipped when it gets no value."
+    },
+    "Nis2.PatchInstallDays": {
+      "Type": "int",
+      "Description": "Days from the release of a quality update by which the entity has it installed on Windows workstations (6.6.1(a)), from 1 to 365. MP.NIS2.1028 is skipped when it gets no value."
+    },
+    "Nis2.AppCertificateValidityDays": {
+      "Type": "int",
+      "Description": "Days of validity beyond which the key management policy of the entity does not allow a certificate of an app registration (9.2(c)), from 1 to 3650. MP.NIS2.1039 is skipped when it gets no value."
+    },
+    "Nis2.EntraLogCategories": {
+      "Type": "string[]",
+      "Description": "Categories of Microsoft Entra logs that the logging policy of the entity keeps outside Microsoft Entra ID (3.2.5), such as AuditLogs and SignInLogs. Without it, MP.NIS2.1049 uses AuditLogs, SignInLogs, NonInteractiveUserSignInLogs, ServicePrincipalSignInLogs and ManagedIdentitySignInLogs, the logs that point 3.2.3 names.",
+      "Default": [
+        "AuditLogs",
+        "SignInLogs",
+        "NonInteractiveUserSignInLogs",
+        "ServicePrincipalSignInLogs",
+        "ManagedIdentitySignInLogs"
+      ]
+    },
+    "Nis2.CriticalVulnerabilityDays": {
+      "Type": "int",
+      "Description": "Days after its publication beyond which the entity counts a critical vulnerability still open on a device as not addressed (6.10.2(c)), from 1 to 365. MP.NIS2.1044 is skipped when it gets no value."
+    },
+    "Nis2.AttackSimulationIntervalDays": {
+      "Type": "int",
+      "Description": "Days within which the awareness programme of the entity runs an attack simulation (8.1.3), from 1 to 730. MP.NIS2.1045 is skipped when it gets no value."
+    },
+    "Nis2.AccessReviewIntervalDays": {
+      "Type": "int",
+      "Description": "Days within which the access control policy of the entity has access rights reviewed (11.2.3), from 1 to 730. MP.NIS2.1046 is skipped when it gets no value."
+    },
+    "Nis2.AdminWorkstationGroupId": {
+      "Type": "string",
+      "Description": "Object ID of the Microsoft Entra group whose device members are the administration workstations of the entity (11.3.2(d), 6.7.2(e), 11.4.2(a) and 11.4.2(b)). MP.NIS2.1047 and MP.NIS2.1059 are skipped when they get no value.",
+      "Kind": "Entra.Group"
+    },
+    "Nis2.DeviceSyncDays": {
+      "Type": "int",
+      "Description": "Days without a sync after which the inventory of the entity no longer counts a device managed by Intune as up to date (12.4.1), from 1 to 365. MP.NIS2.1048 is skipped when it gets no value."
+    },
+    "Nis2.BackupScopes": {
+      "Type": "string[]",
+      "Description": "Scopes that the backup plan of the entity protects with Azure Backup (4.2.1, 4.2.2(b)): AzureVirtualMachines. MP.NIS2.1060 is skipped when it gets no value."
+    },
+    "Nis2.RetentionPeriods": {
+      "Type": "string[]",
+      "Description": "Minimum number of days that the documentation policy of the entity sets for each location (1.1.1(h), 12.2.2(b)), as Location=Days, the location among Exchange, SharePoint, OneDrive, Microsoft365Groups, TeamsChats and TeamsChannels, and the days from 1 to 36500. MP.NIS2.1061 is skipped when it gets no value."
+    },
+    "Nis2.SecurityPolicyAgreementId": {
+      "Type": "string",
+      "Description": "Object ID of the Microsoft Entra terms of use agreement that presents the policy on the security of network and information systems of the entity (1.1.1(f), 10.1.1). MP.NIS2.1062 is skipped when it gets no value."
+    },
+    "Nis2.BackupRetentionDays": {
+      "Type": "int",
+      "Description": "Minimum retention, in days, that the backup policies of the entity configure for their recovery points (4.2.2(f)), from 1 to 36500. MP.NIS2.1064 is skipped when it gets no value."
+    },
+    "Nis2.UpdatePilotGroupId": {
+      "Type": "string",
+      "Description": "Object ID of the Microsoft Entra group whose devices test Windows quality updates before the other devices of the entity (6.6.1(b)). MP.NIS2.1065 is skipped when it gets no value.",
+      "Kind": "Entra.Group"
+    },
+    "Nis2.AwarenessIntervalDays": {
+      "Type": "int",
+      "Description": "Days within which the awareness programme of the entity repeats its activities (8.1.2(a), 10.1.2(a)), from 1 to 730. MP.NIS2.1063 is skipped when it gets no value."
+    },
+    "Nis2.ServiceProviderGroupId": {
+      "Type": "string",
+      "Description": "Object ID of the Microsoft Entra group whose membership gives the service providers of the entity their access (6.7.2(h)). MP.NIS2.1066 is skipped when it gets no value.",
+      "Kind": "Entra.Group"
+    },
+    "Nis2.CriticalResourceTag": {
+      "Type": "string",
+      "Description": "Tag that marks the critical Azure resources of the entity (6.8.2(c)), as Name=Value; names and values are compared without regard to case. MP.NIS2.1067 is skipped when it gets no value."
+    },
+    "Nis2.SubscriptionEnvironments": {
+      "Type": "string[]",
+      "Description": "Azure subscriptions of the entity (6.8.2(h)), each as SubscriptionId=Production or SubscriptionId=NonProduction, NonProduction standing for development and test. MP.NIS2.1068 is skipped when it gets no value."
+    },
+    "Nis2.MinimumTlsVersion": {
+      "Type": "string",
+      "Description": "Oldest TLS version that the Azure services of the entity may accept (9.2(b)), 1.2 or 1.3. MP.NIS2.1069 is skipped when it gets no value."
+    },
+    "Nis2.PrivilegedAccessReviewDays": {
+      "Type": "int",
+      "Description": "Days within which the access control policy of the entity has the access rights of privileged and system administration accounts reviewed (11.3.3), from 1 to 730. MP.NIS2.1070 is skipped when it gets no value."
+    },
+    "Nis2.IncompatibleRoles": {
+      "Type": "string[]",
+      "Description": "Pairs of Microsoft Entra roles that the segregation of duties of the entity keeps apart (1.2.5), each as RoleTemplateId|RoleTemplateId. MP.NIS2.1071 is skipped when it gets no value."
+    },
+    "Nis2.BackupStorageRedundancy": {
+      "Type": "string",
+      "Description": "Least storage redundancy that the backup copies of the entity need (4.2.2(c)), ZoneRedundant or GeoRedundant. MP.NIS2.1072 is skipped when it gets no value."
+    },
+    "Nis2.AuthenticationStrengthByClass": {
+      "Type": "string[]",
+      "Description": "Classes of assets of the entity and the authentication strength each needs (11.6.2(a), 11.7.2), each as TargetId=AuthenticationStrengthId, the target being an application ID or a group object ID. MP.NIS2.1073 is skipped when it gets no value."
     }
   },
   "Uses": {
     "Services": [
       "Graph",
       "ExchangeOnline",
-      "SharePointOnline"
+      "SecurityCompliance",
+      "SharePointOnline",
+      "ActiveDirectory",
+      "Teams",
+      "Azure",
+      "AzureDevOps",
+      "GitHub"
     ],
     "GraphScopes": [
+      "AccessReview.Read.All",
+      "Agreement.Read.All",
+      "AgreementAcceptance.Read.All",
+      "Application.Read.All",
+      "AttackSimulation.Read.All",
       "AuditLog.Read.All",
+      "Device.Read.All",
+      "DeviceManagementConfiguration.Read.All",
+      "DeviceManagementManagedDevices.Read.All",
+      "EntitlementManagement.Read.All",
       "GroupMember.Read.All",
       "GroupSettings.Read.All",
+      "LicenseAssignment.Read.All",
       "Policy.Read.All",
+      "Policy.Read.DeviceConfiguration",
+      "PrivilegedAssignmentSchedule.Read.AzureADGroup",
+      "PrivilegedEligibilitySchedule.Read.AzureADGroup",
       "RoleAssignmentSchedule.Read.Directory",
       "RoleManagement.Read.Directory",
+      "ThreatHunting.Read.All",
       "User.Read.All"
     ],
     "TenantWrites": [],
