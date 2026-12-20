@@ -223,6 +223,7 @@
       }
     ],
     "Notes": [
+      "For MP.NIS2.1006, 1012, 1017, 1018 and 1051 the pack checks the CIS v7 version and function before using a result. A changed or unconfirmed mapping is skipped. MP.NIS2.1002 follows the guest expiry function at 7.2.9 or 7.2.8. Without an enabled anti-malware policy, the quarantine check in 1033 is skipped.",
       "The Regulation sets none of these values, so the pack has no defaults, except Nis2.EntraLogCategories. Declare yours in the GlobalSettings of maester-config.json: the README shows them all in one example. A test that gets no value is skipped, and its reason names the setting. A value that is not a whole number stops the run.",
       "For the Active Directory tests, add \"Nis2.KrbtgtRotationDays\": <days> and \"Nis2.ComputerInactiveDays\": <days> to the same GlobalSettings. A value outside the range of its setting ends the test in error. MP.NIS2.1021 asks for investigation, never fails, and lists an enabled computer that has never logged on whatever the period.",
       "MP.NIS2.1003 and MP.NIS2.1005 run checks that Maester marks as preview, so they are preview tests too: they run when the pack is named with -Pack, when their ID is named, or with -IncludePreview.",

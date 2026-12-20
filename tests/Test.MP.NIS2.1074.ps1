@@ -1,22 +1,16 @@
 ﻿function Test-MtNis2GpoNoStoredPassword {
     <#
     .SYNOPSIS
-    Runs AD-GPOREP-17 and AD-GPOREP-19 as technical evidence for point 11.6.2(b) of the Annex to Implementing Regulation (EU) 2024/2690.
+    Checks SYSVOL for exposed passwords as evidence for point 11.6.2(b) of the Annex to Implementing Regulation (EU) 2024/2690.
 
     .DESCRIPTION
     Point 11.6.2(b) of the Annex to Implementing Regulation (EU) 2024/2690 asks that the relevant entities control
     the allocation to users and management of secret authentication information by a process that ensures the
-    confidentiality of the information. This test requires all of its checks. The test first reads the Group Policy
-    objects of the domain and their SYSVOL files. With no Group Policy object read, or with one whose SYSVOL files
-    could not be read, it is skipped, since both checks count such an object as clean, unless a file that was read
-    holds a secret: the checks then run, and fail. Otherwise `AD-GPOREP-17` passes when no Group Policy Preferences
-    file holds a `cpassword` attribute, whose key Microsoft published, and `AD-GPOREP-19` when no file holds, in
-    clear text, one of ten common default passwords that the check lists. No password set through Group Policy
-    Preferences, and none of the common default passwords that the check lists, can be read by any user of the
-    domain from SYSVOL. Other passwords in clear text in SYSVOL, scripts, files that cannot be parsed and secrets
-    outside SYSVOL are not read. Point 11.6.2(b) asks for a process that keeps secret authentication information
-    confidential. The checks read one place where that confidentiality is known to fail: reading their absence as
-    part of that process is ours.
+    confidentiality of the information. AD-GPOREP-17 checks XML for nonempty cpassword attributes. AD-GPOREP-19
+    checks XML and security templates for listed default passwords. The pack runs AD-GPOREP-17 alone only when
+    Maester records the merger. An incomplete scan with no finding cannot support a pass. Scripts, other clear
+    text passwords and secrets outside SYSVOL are outside the scope of the checks. We treat the absence of these
+    findings as technical evidence that the entity protects credentials in Group Policy.
 
     .LINK
     https://eur-lex.europa.eu/eli/reg_impl/2024/2690/oj
@@ -41,22 +35,34 @@
     [OutputType([bool])]
     param()
 
-    # AD-GPOREP-17 and AD-GPOREP-19 count a Group Policy object whose SYSVOL files could not be read as clean: the test is skipped instead.
-    $gpoState = Get-MtADGpoState
-    if ($null -ne $gpoState) {
-        $reports = @($gpoState.GPOReports | Where-Object { $null -ne $_ })
-        if ($reports.Count -eq 0) {
-            Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'No Group Policy object of the domain could be read, so both checks would pass on nothing.'
-            return $null
-        }
-        $unread = @($reports | Where-Object { $null -eq $_.CpasswordFound }).Count
-        # A secret found in a file that was read fails the checks whatever the unread objects hold: they run.
-        $found = @($reports | Where-Object { $_.CpasswordFound -eq $true -or $_.DefaultPasswordFound -eq $true }).Count
-        if ($unread -gt 0 -and $found -eq 0) {
-            Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "The SYSVOL files of $unread of the $($reports.Count) Group Policy objects could not be read, and both checks would count them as clean."
-            return $null
-        }
+    $state = Get-MtADGpoState
+    $reports = @($state.GPOReports | Where-Object { $null -ne $_ })
+    $found = @($reports | Where-Object { $_.CpasswordFound -eq $true -or $_.DefaultPasswordFound -eq $true }).Count
+    $unread = @($reports | Where-Object {
+        $null -eq $_.CpasswordFound -or $null -eq $_.DefaultPasswordFound -or
+        ($_.PSObject.Properties['Errors'] -and @($_.Errors | Where-Object { $_ }).Count)
+    }).Count
+    if (-not $found -and (-not $reports.Count -or $unread)) {
+        Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'The domain returned no GPO reports or the SYSVOL scan was incomplete. No secret was reported in the data read.'
+        return $null
     }
 
-    Invoke-MtNis2BuiltInCheck -Id 'AD-GPOREP-17', 'AD-GPOREP-19' -Scope 'Domain controllers of other domains, and systems outside the Active Directory domain, are not read.' -Reading 'A pass supports the confidentiality part of point 11.6.2(b) for the passwords that Group Policy sets: none can be read from SYSVOL.'
+    # The absence of 19 alone does not establish that 17 now covers both checks.
+    $has17 = @(Get-MtTest -Id 'AD-GPOREP-17' -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq 'AD-GPOREP-17' }).Count -gt 0
+    $has19 = @(Get-MtTest -Id 'AD-GPOREP-19' -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq 'AD-GPOREP-19' }).Count -gt 0
+    if ($has17 -and -not $has19) {
+        try {
+            $maester = Get-Module -Name Maester | Sort-Object Version -Descending | Select-Object -First 1
+            $legacy = Get-Content -LiteralPath (Join-Path $maester.ModuleBase 'assets/Maester.LegacyTags.json') -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+            $merged = @($legacy.Tags | Where-Object { $_.Tag -eq 'AD-GPOREP-19' -and @($_.Tests) -contains 'AD-GPOREP-17' }).Count -gt 0
+        } catch { $merged = $false }
+    }
+    if (-not $has17 -or (-not $has19 -and -not $merged)) {
+        $warning = if ($found) { ' A secret was found in the reports read. Remove it and rotate the affected credential.' }
+        Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "Maester must provide AD-GPOREP-17 and AD-GPOREP-19 or confirm that AD-GPOREP-17 covers both.$warning"
+        return $null
+    }
+    $ids = @('AD-GPOREP-17')
+    if ($has19) { $ids += 'AD-GPOREP-19' }
+    Invoke-MtNis2BuiltInCheck -Id $ids -Reading 'A pass supports the confidentiality part of point 11.6.2(b) for the SYSVOL files scanned. It means no nonempty cpassword attribute was found in XML and no listed default password was found in the XML fields or security template values checked.'
 }

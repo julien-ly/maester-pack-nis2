@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.1
+
+All parent IDs are unchanged. As before, 70 of the 324 entries have a test. The pack still requires Maester 3.0 or later.
+
+- 1023 uses the alert notification check when available and checks the same settings locally otherwise. 1033 checks
+  malware quarantine locally on every version. **False pass fixed**. With no enabled anti-malware policy, the
+  quarantine check now returns `Skipped`, including on Maester 3.0. Another failed check still fails the test.
+- 1074 accepts the combined Group Policy check once Maester confirms the merge. 1076 checks computer accounts
+  outside the domain controllers locally when the separate check is missing. Managed service accounts stay out.
+- 1029 now covers legacy authentication and the device code flow on all versions. Its title and reading change.
+  It no longer tests the MSOnline module. A failure confined to that module no longer affects the result.
+- 1006, 1012, 1017, 1018 and 1051 require the expected CIS v7 benchmark version and function. If the ID now
+  means something else in CIS v8, the test is skipped with a reason until its mapping is updated.
+- 1002 follows the guest expiration function from 7.2.9 to 7.2.8. Clarified the scope of the legacy client,
+  device, device code and mail authentication checks. Mixed results identify the checks performed by the pack.
+- We verified the changes to Active Directory parent checks 1074 and 1076 with simulated data. Verification on a real domain is still pending.
+
 ## 0.3.0
 
 The other twelve sections of the Annex join section 11, in two frameworks, with 49 tests on the Microsoft side, 20 of

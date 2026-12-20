@@ -238,6 +238,18 @@ value is 9 to 14 days older than the logon: below that, computers in use would b
   names, and the section says what the reading is. [Mapping changes](#mapping-changes) lists the changes, with their
   dates.
 
+### Maester 3.x and the CIS edition
+
+The descriptions below of 1006, 1012, 1017, 1018 and 1051 apply to CIS Microsoft 365 v7. For 5.2.2.2, 5.2.2.1,
+5.2.2.6, 5.2.2.5 and 8.6.1 respectively, the pack checks `Benchmark.Version` and `FunctionName` in the installed
+catalogue before running the child. CIS v8 reuses these numbers. The parent reports `Skipped` with a reason until
+the mapping is updated. Missing or inconsistent metadata cannot establish a pass either. In particular, a Teams
+reporting setting alone cannot establish that Outlook reporting is set up. A local check has the same weight as a
+built-in check when the pack combines results.
+
+On Maester 3.0.0, 1049 can pass if two diagnostic settings both disable a required log category. In 1028, an update
+ring assigned only by exclusion can count as assigned. Check those cases separately when interpreting a pass.
+
 ## Mapped checks
 
 ### MP.NIS2.1001 · 11.3.2(c) · partial
@@ -255,8 +267,8 @@ outside this Microsoft Entra tenant, such as accounts in another identity provid
 
 ### MP.NIS2.1002 · 11.2.2(d) · partial
 
-Runs [`CISA.MS.AAD.8.1`](https://maester.dev/docs/tests/CISA.MS.AAD.8.1) and
-[`CIS.M365.7.2.9`](https://maester.dev/docs/tests/CIS.M365.7.2.9); both must pass.
+Runs `CISA.MS.AAD.8.1` and the SharePoint guest expiration check. The pack looks for a single
+`Test-MtCisSpoGuestAccessExpiry` under `CIS.M365.7.2.9` (v7) or `CIS.M365.7.2.8` (v8). Both checks must pass.
 
 **What the checks evaluate.** Guests have limited or restricted access to Microsoft Entra directory objects; the
 tenant-level guest expiry of SharePoint and OneDrive is on and set to 30 days, the shortest value the setting
@@ -454,9 +466,9 @@ Runs [`CIS.M365.5.2.2.3`](https://maester.dev/docs/tests/CIS.M365.5.2.2.3).
 clients for all users and all cloud apps.
 
 **What a pass supports.** Sign-ins to Microsoft Entra ID by legacy authentication clients, which cannot do multifactor
-authentication, are refused. Not evaluated: the users, groups, guest or external user types and applications that the
-policy excludes. Identities and sign-ins outside this Microsoft Entra tenant, such as accounts in another identity
-provider or directory, are not read.
+authentication, are refused. User, group and guest exclusions do not decide the result. CIS v7 ignores application
+exclusions. In v8 an excluded application or an exclusion filter with a rule disqualifies the policy.
+Identities and sign-ins outside this Microsoft Entra tenant are not read.
 
 ### MP.NIS2.1017 · 11.6.2(c) · partial
 
@@ -543,13 +555,11 @@ the points ask for is ours.
 
 ### MP.NIS2.1023 · 3.2.2 · partial, interpretation
 
-Runs [`CISA.MS.EXO.16.1`](https://maester.dev/docs/tests/CISA.MS.EXO.16.1) and
-[`ORCA.242`](https://maester.dev/docs/tests/ORCA.242), through Exchange Online and Security & Compliance PowerShell;
-both must pass.
+Runs `ORCA.242` and `CISA.MS.EXO.16.1`. When the latter is absent, the pack checks notifications itself.
 
-**What the checks evaluate.** `CISA.MS.EXO.16.1` passes when the six alert policies that the CISA baseline names, seven
-with Microsoft Defender for Office 365 Plan 2, have their notification setting on (`NotificationEnabled`). `ORCA.242`
-passes when the protection alerts that start automated investigation and response are on.
+**What the checks evaluate.** The expected number of matching alert policy rows with `NotificationEnabled` is six,
+or seven with Microsoft Defender for Office 365 Plan 2. A duplicate can mask a missing policy. `ORCA.242` checks
+the protection alerts that start automated investigation and response.
 
 **What a pass supports.** Part of the monitoring of email threats is automated: these alert policies are set to notify,
 and the alerts that start automated investigation are on. The check reads the notification setting, not that alerts are
@@ -654,26 +664,19 @@ the patches applied is ours.
 
 ### MP.NIS2.1029 · 6.7.2(f) · partial, interpretation
 
-Runs [`CIS.M365.5.2.2.3`](https://maester.dev/docs/tests/CIS.M365.5.2.2.3),
-[`CIS.M365.5.2.2.12`](https://maester.dev/docs/tests/CIS.M365.5.2.2.12) and
-[`MT.1185`](https://maester.dev/docs/tests/MT.1185), through Microsoft Graph; all must pass.
+Runs `CIS.M365.5.2.2.3` and `CIS.M365.5.2.2.12` through Microsoft Graph. Both must pass.
 
-**What the checks evaluate.** `CIS.M365.5.2.2.3` passes when an enabled Conditional Access policy blocks both Exchange
-ActiveSync and other legacy clients for all users and all cloud apps, with no narrowing condition, as for
-`MP.NIS2.1016`; `CIS.M365.5.2.2.12`, when one blocks the device code flow in the same way; `MT.1185`, when the
-authorization policy blocks the MSOnline PowerShell module (`blockMsolPowerShell`).
+**What the checks evaluate.** An enabled Conditional Access policy must block Exchange ActiveSync and other
+legacy clients together, as in `MP.NIS2.1016`. An enabled policy must also block the device code flow. The policies
+target all users and all cloud apps. Exclusions of users, groups and guest types do not decide either verdict.
 
-**What a pass supports.** Three ways to sign in that most entities do not need are blocked by what the policies require.
-The Conditional Access checks do not read what the policies exclude: users, groups, guests and, for policies on all
-cloud apps, applications. `CISA.MS.AAD.1.1`, left out as a duplicate, accepts two separate policies for Exchange
-ActiveSync and other legacy clients and ignores narrowing conditions; `CIS.M365.5.2.2.3` wants one policy that covers
-both, with no narrowing condition. `MT.1052`, also left out, accepts a policy that requires a compliant or domain joined
-device for the device code flow; `CIS.M365.5.2.2.12` wants a block. Identities and sign-ins outside this Microsoft Entra
-tenant, such as accounts in another identity provider or directory, are not read.
+**What a pass supports.** Both sign-in paths are blocked in the scope evaluated. CIS v7 ignores application
+exclusions. In v8 an excluded application or an exclusion filter with a rule disqualifies a legacy client policy.
+For device code, the check asks for investigation if every otherwise suitable policy has an application exclusion.
+Identities and sign-ins outside this Microsoft Entra tenant are not read.
 
-**Interpretation.** The point leaves to the entity which connections it does not need. The checks read three that a
-reference baseline, the CIS benchmark, names: reading that list in place of the entity's decision is ours. An entity
-that needs the device code flow for some devices fails the test and can still meet the point.
+**Interpretation.** The entity decides which connections it does not need. These two examples come from CIS.
+An entity that needs the device code flow for some devices can fail this test and still meet the point.
 
 ### MP.NIS2.1030 · 6.7.2(f) · partial, interpretation
 
@@ -707,9 +710,9 @@ to Microsoft Entra ID.
 
 **What a pass supports.** The policies require a compliant or hybrid joined device for access to Microsoft cloud apps
 and to register security information, and only the users the entity selects can join devices. The Conditional Access
-checks do not read what the policies exclude: users, groups, guests and, for policies on all cloud apps, applications.
-Nor access to the entity's own network. Identities and sign-ins outside this Microsoft Entra tenant, such as accounts in
-another identity provider or directory, are not read.
+checks do not judge user or group exclusions. In CIS v8, 5.2.2.9 asks for investigation when every otherwise
+suitable policy excludes applications. This change does not apply to 5.2.2.10. Access to the entity's network
+and identities and sign-ins outside this Microsoft Entra tenant are not read.
 
 **Interpretation.** The point asks that access come only from devices the entity authorises. The checks read Conditional
 Access policies and the device join setting: reading what the policies require in place of the authorisation of devices
@@ -721,32 +724,28 @@ Runs [`CIS.M365.2.1.8`](https://maester.dev/docs/tests/CIS.M365.2.1.8),
 [`CIS.M365.2.1.9`](https://maester.dev/docs/tests/CIS.M365.2.1.9) and
 [`CIS.M365.2.1.10`](https://maester.dev/docs/tests/CIS.M365.2.1.10), through Exchange Online and DNS; all must pass.
 
-**What the checks evaluate.** `CIS.M365.2.1.8` passes when each custom accepted domain, the initial domain left out,
-publishes an SPF record that ends in a hard or soft fail; `CIS.M365.2.1.9`, when DKIM signing is on for the accepted
-domains; `CIS.M365.2.1.10`, when for each accepted domain, the initial domain included, the DMARC record that applies is
-valid, its policy is quarantine or reject, it applies to 100 percent of messages, and it has aggregate (`rua`) and
-forensic (`ruf`) report addresses. The DNS lookups need `Resolve-DnsName` on Windows, or the DnsClient-PS module
-elsewhere; without them, the checks are skipped.
+**What the checks evaluate.** For sending domains in scope, the checks look for SPF with a hard or soft fail,
+DKIM signing and a valid DMARC policy of quarantine or reject at 100 percent. Aggregate reports (`rua`) are required.
+Forensic reports (`ruf`) are required in v7 and optional in v8. When Maester supports `ParkedDomains`, a listed
+domain instead needs restrictive SPF, no DKIM records on the two selectors and DMARC reject. DNS resolution must
+be available to establish those records.
 
-**What a pass supports.** Three internationally agreed e-mail authentication standards are deployed for the domains of
-the tenant. MTA-STS, DANE and DNSSEC are not read. Domains that are not accepted domains of this Microsoft 365 tenant
-are not read.
+**What a pass supports.** The checks cover the applicable mail authentication settings for the accepted domains
+evaluated. SPF redirects and DMARC inheritance can cause queries for other DNS names. MTA-STS, DANE and DNSSEC
+are outside this test.
 
 **Interpretation.** The point asks for an implementation plan and for measures to accelerate deployment; the checks read
 what is deployed. Reading the state of deployment as evidence for the plan is ours.
 
 ### MP.NIS2.1033 · 6.9.1 · partial
 
-Runs [`CIS.M365.2.1.2`](https://maester.dev/docs/tests/CIS.M365.2.1.2),
-[`CISA.MS.EXO.10.2`](https://maester.dev/docs/tests/CISA.MS.EXO.10.2) and
-[`CIS.M365.2.1.5`](https://maester.dev/docs/tests/CIS.M365.2.1.5), through Exchange Online; all must pass.
+Runs `CIS.M365.2.1.2` and `CIS.M365.2.1.5` and checks malware quarantine in the pack. All three must pass.
 
 **What the checks evaluate.** `CIS.M365.2.1.2` passes when the common attachment types filter of the default
-anti-malware policy is on and covers the file types of the CIS list. `CISA.MS.EXO.10.2` passes when every enabled
-anti-malware policy uses the quarantine policy `AdminOnlyAccessPolicy`, so that only administrators can release messages
-quarantined as malware; with no enabled policy, it passes with nothing to read. `CIS.M365.2.1.5` passes when Safe
-Attachments for SharePoint, OneDrive and Microsoft Teams is on, Safe Documents is on, and users cannot open a file that
-Safe Documents flags.
+anti-malware policy is on and covers the file types of the CIS list. Every enabled anti-malware policy must use
+`AdminOnlyAccessPolicy`. With no enabled policy the quarantine check is skipped. `CIS.M365.2.1.5` checks Safe
+Attachments for SharePoint, OneDrive and Microsoft Teams, Safe Documents and the setting that prevents users
+from opening a flagged file.
 
 **What a pass supports.** Email and the files of SharePoint, OneDrive and Teams are protected against malicious
 software: risky attachment types are filtered, only administrators release quarantined malware, and Safe Attachments and
@@ -1083,15 +1082,11 @@ exists and is sent elsewhere: reading the stream as evidence that it is kept and
 
 ### MP.NIS2.1074 · 11.6.2(b) · partial, interpretation
 
-Runs [`AD-GPOREP-17`](https://maester.dev/docs/tests/AD-GPOREP-17) and
-[`AD-GPOREP-19`](https://maester.dev/docs/tests/AD-GPOREP-19), through Active Directory and SYSVOL; both must pass.
+Runs `AD-GPOREP-17` and `AD-GPOREP-19`, or `AD-GPOREP-17` alone when Maester's legacy tag table confirms the merger.
 
-**What the checks evaluate.** The test first reads the Group Policy objects of the domain and their SYSVOL files. With
-no Group Policy object read, or with one whose SYSVOL files could not be read, it is skipped, since both checks count
-such an object as clean, unless a file that was read holds a secret: the checks then run, and fail. Otherwise
-`AD-GPOREP-17` passes when no Group Policy Preferences file holds a `cpassword` attribute, whose key Microsoft
-published, and `AD-GPOREP-19` when no file holds, in clear text, one of ten common default passwords that the check
-lists.
+**What the checks evaluate.** The reports must show neither a nonempty `cpassword` in the XML nor a listed
+default password in the fields checked in SYSVOL. A detected secret takes precedence over an incomplete scan.
+Without a finding, missing reports or unreadable files prevent a pass.
 
 **What a pass supports.** No password set through Group Policy Preferences, and none of the common default passwords
 that the check lists, can be read by any user of the domain from SYSVOL. Other passwords in clear text in SYSVOL,
@@ -1120,17 +1115,12 @@ a service runs under the account: reading its absence as evidence that the accou
 
 ### MP.NIS2.1076 · 11.3.2(c) · partial, interpretation
 
-Runs [`AD-DCOMP-02`](https://maester.dev/docs/tests/AD-DCOMP-02) and
-[`AD-USER-29`](https://maester.dev/docs/tests/AD-USER-29), through Active Directory; both must pass.
+Runs `AD-USER-29` for users and `AD-DCOMP-02` for computers when available.
 
-**What the checks evaluate.** The test first reads the computer accounts, the domain controllers and the user accounts
-of the domain. When one of them could not be read, it is skipped with the category named, since both checks would then
-pass on nothing, unless an account that was read already has `TrustedForDelegation` set: a user account, or, with the
-domain controllers read, a computer that is not one of them; the checks then run, and fail. `AD-DCOMP-02` reads the
-computer accounts and the domain controllers, and passes when no computer other than a domain controller has
-`TrustedForDelegation` set; `AD-USER-29` reads the user accounts and passes when none has `TrustedForDelegation` set,
-and lists those with `TrustedToAuthForDelegation` (protocol transition) without failing them. Constrained delegation
-alone is not read.
+**What the checks evaluate.** If the separate computer check is absent, the pack reads computer accounts
+from the domain state and excludes domain controllers and managed service accounts. A user or in-scope
+computer trusted for unconstrained delegation fails the test. An unread category cannot establish a pass.
+Constrained delegation alone is outside this check.
 
 **What a pass supports.** Outside the domain controllers, no account can receive and reuse the Kerberos tickets of the
 users who connect to it, administrators included, which would let whoever controls it act with their privileges anywhere
@@ -1652,8 +1642,8 @@ Reading a result:
 - A pass supports what the checks assert, within the scope they evaluate.
 - A fail is a deviation from the configuration a check expects, which can be stricter than the point, or different
   from it. The Regulation sets no duration for 11.2.2(d): a guest expiry turned on and left at 60 days fails
-  `CIS.M365.7.2.9`, which expects 30 days, and still limits guest access to SharePoint and OneDrive in time. A user
-  risk policy that requires risk remediation, as Microsoft recommends, fails `CIS.M365.5.2.2.6`, which expects a
+  the guest expiration check, which expects 30 days, and still limits guest access to SharePoint and OneDrive in time. A user
+  risk policy that requires risk remediation, as Microsoft recommends, fails the CIS v7 `5.2.2.6` check, which expects a
   password change. `MP.NIS2.1021` asks for investigation, never fails.
 - A skip is not a pass. `MP.NIS2.1008` is skipped with Microsoft's default consent settings, `MP.NIS2.1015` when the
   tenant has no shared mailbox, `MP.NIS2.1025` when the run cannot read the settings of Microsoft Entra ID Protection,
@@ -2193,7 +2183,7 @@ Entra role on the app:
 | --- | --- | --- | --- |
 | `MP.NIS2.1001` | `CIS.M365.5.3.1` | RoleManagement.Read.Directory, RoleAssignmentSchedule.Read.Directory; User.Read.All and GroupMember.Read.All for the accounts and groups in `EmergencyAccessAccounts` | Microsoft Entra ID P2 or Microsoft Entra ID Governance |
 | `MP.NIS2.1002` | `CISA.MS.AAD.8.1` | Policy.Read.All | |
-| `MP.NIS2.1002` | `CIS.M365.7.2.9` | None: it reads SharePoint Online through PnP PowerShell. App-only, Maester connects SharePoint Online with a certificate and the SharePoint application permission Sites.FullControl.All. | |
+| `MP.NIS2.1002` | `CIS.M365.7.2.9` (v7) or `7.2.8` (v8) | None: it reads SharePoint Online through PnP PowerShell. App-only, Maester connects SharePoint Online with a certificate and the SharePoint application permission Sites.FullControl.All. | |
 | `MP.NIS2.1003` | `DISA.V-270204` | User.Read.All, AuditLog.Read.All | Microsoft Entra ID P1 |
 | `MP.NIS2.1004` | `CIS.M365.5.2.3.8` | GroupSettings.Read.All | |
 | `MP.NIS2.1005` | `DISA.V-273867` | Policy.Read.All | |
@@ -2267,7 +2257,7 @@ others have not each been checked against it.
 | Test | Check | Microsoft Graph permissions | Licence |
 | --- | --- | --- | --- |
 | `MP.NIS2.1022` | `CIS.M365.3.1.1` | None: it reads Exchange Online. |  |
-| `MP.NIS2.1023` | `CISA.MS.EXO.16.1` | LicenseAssignment.Read.All, to read the licences of the tenant (`subscribedSkus`) and know whether Plan 2 is there; the alert policies are read through Security & Compliance PowerShell. | Microsoft Defender for Office 365 Plan 1 |
+| `MP.NIS2.1023` | `CISA.MS.EXO.16.1` or local notifications | LicenseAssignment.Read.All, to read the licences of the tenant (`subscribedSkus`) and know whether Plan 2 is there; the alert policies are read through Security & Compliance PowerShell. | Microsoft Defender for Office 365 Plan 1 |
 | `MP.NIS2.1023` | `ORCA.242` | None: it reads Exchange Online and Security & Compliance PowerShell. | Microsoft Defender for Office 365 Plan 1; automated investigation and response, which the alerts start, needs Plan 2 |
 | `MP.NIS2.1024` | `CIS.M365.6.1.1` | None: it reads Exchange Online. |  |
 | `MP.NIS2.1024` | `CIS.M365.6.1.2` | None: it reads Exchange Online. |  |
@@ -2280,12 +2270,11 @@ others have not each been checked against it.
 | `MP.NIS2.1027` | `CIS.M365.4.1` | DeviceManagementConfiguration.Read.All | Microsoft Intune Plan 1 |
 | `MP.NIS2.1028` | `ASD.ISM-1695` | DeviceManagementConfiguration.Read.All | Microsoft Intune Plan 1 |
 | `MP.NIS2.1029` | `CIS.M365.5.2.2.3`, `CIS.M365.5.2.2.12` | Policy.Read.All | Microsoft Entra ID P1 |
-| `MP.NIS2.1029` | `MT.1185` | Policy.Read.All |  |
 | `MP.NIS2.1030` | `CIS.M365.6.5.4`, `CIS.M365.6.5.5` | None: it reads Exchange Online. |  |
 | `MP.NIS2.1031` | `CIS.M365.5.2.2.9`, `CIS.M365.5.2.2.10` | Policy.Read.All | Microsoft Entra ID P1 |
 | `MP.NIS2.1031` | `CIS.M365.5.1.4.1` | Policy.Read.DeviceConfiguration |  |
 | `MP.NIS2.1032` | `CIS.M365.2.1.8`, `CIS.M365.2.1.9`, `CIS.M365.2.1.10` | None: they read Exchange Online and public DNS records. |  |
-| `MP.NIS2.1033` | `CIS.M365.2.1.2`, `CISA.MS.EXO.10.2` | None: it reads Exchange Online. |  |
+| `MP.NIS2.1033` | `CIS.M365.2.1.2`, local quarantine | None: it reads Exchange Online. |  |
 | `MP.NIS2.1033` | `CIS.M365.2.1.5` | None: it reads Exchange Online. | Microsoft Defender for Office 365 Plan 1 for the check; Safe Documents needs Microsoft 365 A5, E5 or G5, or Microsoft Defender Suite, which have the Office 365 SafeDocs service plan |
 | `MP.NIS2.1034` | `CIS.M365.7.3.1` | None: it reads SharePoint Online through PnP PowerShell. App-only, Maester connects SharePoint Online with a certificate and the SharePoint application permission Sites.FullControl.All. |  |
 | `MP.NIS2.1035` | `MT.1153`, `MT.1150`, `MT.1165` | DeviceManagementConfiguration.Read.All, and DeviceManagementManagedDevices.Read.All for the effective policy among the assigned ones |  |
@@ -2307,9 +2296,9 @@ others have not each been checked against it.
 | `MP.NIS2.1056` | `AZDO.1039 to AZDO.1044` | None in Microsoft Graph: it reads the settings of the Azure DevOps organisation, through the ADOPS module, as a member of the organisation, with the right to read Advanced Security settings; the lab ran with an account that administers the organisation, and the least privilege these reads need is not established |  |
 | `MP.NIS2.1057` | `CIS.GH.1.2.2`, `CIS.GH.1.3.2`, `CIS.GH.1.3.8` | None in Microsoft Graph: it reads the GitHub organisation, through the Maester GitHub App or a token that can read it; the lab ran with an account that administers the organisation, and the least privilege these reads need is not established |  |
 | `MP.NIS2.1058` | `AZDO.1002`, `AZDO.1010` | None in Microsoft Graph: it reads the settings of the Azure DevOps organisation, through the ADOPS module, as a member of the organisation; the audit stream needs a user, not a service principal; the lab ran with an account that administers the organisation, and the least privilege these reads need is not established |  |
-| `MP.NIS2.1074` | `AD-GPOREP-17 and AD-GPOREP-19` | None in Microsoft Graph: they read the Group Policy objects in Active Directory and their files in SYSVOL, which every authenticated user of the domain can read by default |  |
+| `MP.NIS2.1074` | `AD-GPOREP-17` and, before the merger, `AD-GPOREP-19` | None in Microsoft Graph: they read the Group Policy objects in Active Directory and their files in SYSVOL, which every authenticated user of the domain can read by default |  |
 | `MP.NIS2.1075` | `AD-SPN-12` | None in Microsoft Graph: it reads the domain and its user accounts in Active Directory |  |
-| `MP.NIS2.1076` | `AD-DCOMP-02 and AD-USER-29` | None in Microsoft Graph: they read the computer and user accounts and the domain controllers in Active Directory |  |
+| `MP.NIS2.1076` | `AD-USER-29` and `AD-DCOMP-02` or local computer check | None in Microsoft Graph: they read the computer and user accounts and the domain controllers in Active Directory |  |
 | `MP.NIS2.1044` | Its own queries | ThreatHunting.Read.All | Microsoft Defender for Endpoint Plan 2, or Defender Vulnerability Management |
 | `MP.NIS2.1045` | Its own request | AttackSimulation.Read.All, which Connect-Maester does not ask for: delegated, consent it once for the app that Maester signs in with, such as with `Connect-MgGraph -Scopes ((Get-MtGraphScope) + 'AttackSimulation.Read.All')`; app-only, give it to the app | Microsoft Defender for Office 365 Plan 2 |
 | `MP.NIS2.1046` | Its own requests | AccessReview.Read.All; delegated, Microsoft also asks for a role such as Security Reader | Microsoft Entra ID P2 or Microsoft Entra ID Governance |

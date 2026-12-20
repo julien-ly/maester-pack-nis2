@@ -4,7 +4,7 @@
   "Guid": "22112a39-ef70-4276-a41f-eb3f1fcfd6d9",
   "Name": "NIS2 Implementing Regulation (EU) 2024/2690, technical evidence",
   "Description": "Maps Maester checks and its own reads to the 13 sections of the Annex, Microsoft side: 70 of 324 entries have a test. A result is technical evidence for the points its test names; it never says that an organisation complies. Some need more than Graph. Not made by the European Commission or ENISA.",
-  "Version": "0.3.0",
+  "Version": "0.3.1",
   "Publisher": "julien-ly",
   "License": "MIT",
   "Homepage": "https://github.com/julien-ly/maester-pack-nis2",

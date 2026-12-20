@@ -1,15 +1,12 @@
 Point 11.6.2(b) of the Annex to Commission Implementing Regulation (EU) 2024/2690 asks that the relevant entities control the allocation to users and management of secret authentication information by a process that ensures the confidentiality of the information.
 
-This test runs two built-in checks and requires all of them:
-
-- [AD-GPOREP-17](https://maester.dev/docs/tests/AD-GPOREP-17) reads the Group Policy Preferences files of each Group Policy object in SYSVOL and passes when none holds a `cpassword` attribute;
-- [AD-GPOREP-19](https://maester.dev/docs/tests/AD-GPOREP-19) reads the same files and the security templates and passes when none holds, in clear text, one of ten common default passwords that the check lists.
+When Maester provides both checks, the test runs [AD-GPOREP-17](https://maester.dev/docs/tests/AD-GPOREP-17) for `cpassword` and `AD-GPOREP-19` for listed default passwords. It runs `AD-GPOREP-17` alone only when the installed module records that it covers both checks. If the pack cannot confirm coverage, it skips the test and flags any finding already visible in the reports.
 
 The test fails when one check fails, even if another one did not reach a verdict. Otherwise it ends in error when a check ended in error, and is skipped when a check did not reach a verdict, with the result of each check in the reason.
 
-**What the checks evaluate.** The test first reads the Group Policy objects of the domain and their SYSVOL files. With no Group Policy object read, or with one whose SYSVOL files could not be read, it is skipped, since both checks count such an object as clean, unless a file that was read holds a secret: the checks then run, and fail. Otherwise `AD-GPOREP-17` passes when no Group Policy Preferences file holds a `cpassword` attribute, whose key Microsoft published, and `AD-GPOREP-19` when no file holds, in clear text, one of ten common default passwords that the check lists.
+**What the checks evaluate.** Maester scans XML files for nonempty `cpassword` attributes and checks selected XML fields and registry values in `GptTmpl.inf` security templates for common default passwords. The pack skips an empty or incomplete scan with no finding. A finding in a readable file still counts when another file could not be scanned.
 
-**What a pass supports.** No password set through Group Policy Preferences, and none of the common default passwords that the check lists, can be read by any user of the domain from SYSVOL. Other passwords in clear text in SYSVOL, scripts, files that cannot be parsed and secrets outside SYSVOL are not read. This is technical evidence for 11.6.2(b), within that scope. Domain controllers of other domains, and systems outside the Active Directory domain, are not read.
+**What a pass supports.** The scan found neither of these two kinds of exposed secrets in the files it checked. It does not cover arbitrary clear-text passwords, scripts, files that cannot be parsed or secrets outside this domain's SYSVOL. A pass provides technical evidence for 11.6.2(b) within this scope.
 
 **Interpretation.** Point 11.6.2(b) asks for a process that keeps secret authentication information confidential. The checks read one place where that confidentiality is known to fail: reading their absence as part of that process is ours.
 
@@ -17,13 +14,12 @@ The test fails when one check fails, even if another one did not reach a verdict
 
 #### Remediation action
 
-Follow the remediation of [AD-GPOREP-17](https://maester.dev/docs/tests/AD-GPOREP-17) and [AD-GPOREP-19](https://maester.dev/docs/tests/AD-GPOREP-19).
+Remove the exposed secrets from Group Policy and rotate the affected credentials. See [AD-GPOREP-17](https://maester.dev/docs/tests/AD-GPOREP-17).
 
 #### Related links
 
 - [Commission Implementing Regulation (EU) 2024/2690, Annex, point 11.6.2](https://eur-lex.europa.eu/eli/reg_impl/2024/2690/oj)
 - [AD-GPOREP-17 on maester.dev](https://maester.dev/docs/tests/AD-GPOREP-17)
-- [AD-GPOREP-19 on maester.dev](https://maester.dev/docs/tests/AD-GPOREP-19)
 
 <!--- Results --->
 %TestResult%

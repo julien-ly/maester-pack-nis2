@@ -1,3 +1,5 @@
+This description applies to CIS Microsoft 365 v7. The pack checks the benchmark version and function name before using the result. If the ID has changed meaning in v8 or the mapping cannot be confirmed, the test is skipped.
+
 Point 11.6.2(c) of the Annex to Commission Implementing Regulation (EU) 2024/2690 asks that the relevant entities require the change of authentication credentials initially, at predefined intervals and upon suspicion that the credentials were compromised.
 
 This test runs the built-in check [CIS.M365.5.2.2.6](https://maester.dev/docs/tests/CIS.M365.5.2.2.6) and reports its verdict. That check reads the Conditional Access policies that use the user risk condition and passes when an enabled one:

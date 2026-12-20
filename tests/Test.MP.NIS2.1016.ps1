@@ -6,12 +6,12 @@
     .DESCRIPTION
     Point 11.6.1 asks the relevant entities to implement secure authentication procedures and technologies based
     on access restrictions and the policy on access control. CIS.M365.5.2.2.3 reads the Conditional Access
-    policies and passes when an enabled policy blocks access for all users and all cloud apps when the client is
-    Exchange ActiveSync or another legacy authentication client, with no other condition that narrows it. It
-    does not read the users, groups and guest or external user types that a policy excludes, nor the
-    applications it excludes, by list or by filter. A pass supports 11.6.1 for sign-ins to Microsoft Entra ID:
-    authentication by legacy authentication clients, which do not support multifactor authentication, is
-    blocked.
+    policies. An enabled policy must target all users and all cloud apps and block both Exchange ActiveSync
+    and other legacy authentication clients, with no other condition that narrows its scope. The check does
+    not evaluate user or group exclusions or the types of guests and external users excluded. CIS v7 ignores
+    application exclusions. In CIS v8 a policy that excludes apps by ID or by an exclusion filter does not qualify.
+    A pass supports 11.6.1 for the sign-ins the policy covers. Legacy authentication clients cannot use
+    multifactor authentication.
 
     .LINK
     https://eur-lex.europa.eu/eli/reg_impl/2024/2690/oj
@@ -36,5 +36,5 @@
     [OutputType([bool])]
     param()
 
-    Invoke-MtNis2BuiltInCheck -Id 'CIS.M365.5.2.2.3' -Reading 'A pass supports point 11.6.1 for sign-ins to Microsoft Entra ID: an enabled Conditional Access policy blocks Exchange ActiveSync and other legacy authentication clients for all users. Not evaluated: the users, groups and guest or external user types that the policy excludes, and the applications it excludes, by list or by filter.'
+    Invoke-MtNis2BuiltInCheck -Id 'CIS.M365.5.2.2.3' -Reading 'A pass supports point 11.6.1 for sign-ins to Microsoft Entra ID. An enabled Conditional Access policy targets all users and blocks Exchange ActiveSync and other legacy authentication clients. The check does not evaluate user or group exclusions or the types of guests and external users excluded. CIS v7 ignores application exclusions. CIS v8 rejects policies that exclude applications by ID or by an exclusion filter.'
 }

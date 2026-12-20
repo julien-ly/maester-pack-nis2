@@ -4,15 +4,15 @@ This test runs three built-in checks and requires all of them:
 
 - [CIS.M365.2.1.8](https://maester.dev/docs/tests/CIS.M365.2.1.8) passes when each custom accepted domain publishes an SPF record that ends in a hard or soft fail; the initial domain is left out;
 - [CIS.M365.2.1.9](https://maester.dev/docs/tests/CIS.M365.2.1.9) passes when DKIM signing is on for the accepted domains;
-- [CIS.M365.2.1.10](https://maester.dev/docs/tests/CIS.M365.2.1.10) passes when, for each accepted domain, the initial domain included, the DMARC record that applies is valid, its policy is quarantine or reject, it applies to 100 percent of messages, and it has aggregate (`rua`) and forensic (`ruf`) report addresses.
+- [CIS.M365.2.1.10](https://maester.dev/docs/tests/CIS.M365.2.1.10) checks DMARC, including the initial domain. For sending domains it requires a valid policy of quarantine or reject covering all messages and an aggregate report address (`rua`). CIS v7 also requires a forensic report address (`ruf`). In CIS v8 this address is optional.
 
 The test fails when one check fails, even if another one did not reach a verdict. Otherwise it ends in error when a check ended in error, and is skipped when a check did not reach a verdict, with the result of each check in the reason.
 
-**What a pass supports.** Three internationally agreed e-mail authentication standards are deployed for the domains of the tenant. MTA-STS, DANE and DNSSEC are not read. This is technical evidence for 6.7.2(k), within that scope. Domains that are not accepted domains of this Microsoft 365 tenant are not read.
+**What a pass supports.** Three internationally agreed e-mail authentication standards are deployed for the domains of the tenant. MTA-STS, DANE and DNSSEC are not read. This is technical evidence for 6.7.2(k), within that scope. The checks cover the accepted domains of this Microsoft 365 tenant.
 
 **Interpretation.** The point asks for an implementation plan and for measures to accelerate deployment; the checks read what is deployed. Reading the state of deployment as evidence for the plan is ours.
 
-**What a fail means.** At least one accepted domain lacks SPF or DKIM, or a DMARC record that meets the five conditions. Read the results of the checks under **What Maester found**.
+**What a fail means.** At least one accepted domain fails an applicable SPF, DKIM or DMARC check. Read the results of the checks under **What Maester found**.
 
 #### Remediation action
 

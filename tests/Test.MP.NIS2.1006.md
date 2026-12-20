@@ -1,3 +1,5 @@
+This description applies to CIS Microsoft 365 v7. The pack checks the benchmark version and function name before using the result. If the ID has changed meaning in v8 or the mapping cannot be confirmed, the test is skipped.
+
 Point 11.7.1 of the Annex to Commission Implementing Regulation (EU) 2024/2690 asks that the relevant entities ensure that users are authenticated by multiple authentication factors or continuous authentication mechanisms for accessing the relevant entities' network and information systems, where appropriate, in accordance with the classification of the asset to be accessed.
 
 This test runs the built-in check [CIS.M365.5.2.2.2](https://maester.dev/docs/tests/CIS.M365.5.2.2.2) and reports its verdict. That check reads the Conditional Access policies and passes when an enabled policy requires multifactor authentication, or an authentication strength, for all users and all cloud apps, with:

@@ -4,6 +4,9 @@
     Runs built-in Maester checks and reports their verdict as the result of the calling pack test.
 
     .DESCRIPTION
+    A local result counts alongside the native checks. An unconfirmed CIS mapping cannot pass. It skips
+    the test unless another check failed, raised an error or already needs investigation.
+
     The functions of the checks that ship with Maester are not exported, so a pack test cannot call one.
     Maester's way to reuse a built-in check is Invoke-MtTest -Id: the engine runs the check with the
     configuration of the current run, its settings such as EmergencyAccessAccounts included, and returns its
@@ -40,7 +43,12 @@
 
         # One sentence on what the run does not read, in place of the sentence on identities. Ignored for Active Directory checks.
         [Parameter()]
-        [string] $Scope
+        [string] $Scope,
+
+        # One result from the pack itself. It has the same weight as a built-in check.
+        [Parameter()]
+        [ValidateNotNull()]
+        [pscustomobject] $LocalCheck
     )
 
     if ($Parameter -and $Id.Count -ne 1) { throw 'Invoke-MtNis2BuiltInCheck takes -Parameter with a single check only.' }
@@ -59,12 +67,42 @@
     $verdicts = @('Passed', 'Failed', 'Investigate')
     $maester = Get-Module -Name Maester | Sort-Object Version -Descending | Select-Object -First 1
     $version = if ($maester) { [string]$maester.Version } else { 'unknown' }
+    # These CIS IDs still exist in v8 but check a different condition.
+    $v7 = @{
+        'CIS.M365.5.2.2.1' = 'Test-MtCisMfaForAdminRole'
+        'CIS.M365.5.2.2.2' = 'Test-MtCisMfaForEveryUser'
+        'CIS.M365.5.2.2.5' = 'Test-MtCisPhishingResistantMfaForAdmin'
+        'CIS.M365.5.2.2.6' = 'Test-MtCisUserRiskPolicy'
+        'CIS.M365.8.6.1'   = 'Test-MtCisTeamsReportSecurityConcerns'
+    }
+    $mappingUnknown = $false
     $checks = @(foreach ($checkId in $Id) {
             # A check that this version of Maester does not have, or that does not take the parameter passed to it,
             # is not run: the test is skipped with the reason, never failed or ended in error.
-            $known = @(Get-MtTest -Id $checkId -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq $checkId }) | Select-Object -First 1
+            if ($checkId -eq 'CIS.M365.7.2.9') {
+                # Both numbers exist in both editions. Only one still checks guest access expiration.
+                $expiry = @(foreach ($candidate in 'CIS.M365.7.2.9', 'CIS.M365.7.2.8') {
+                        $exact = @(Get-MtTest -Id $candidate -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq $candidate })
+                        if ($exact.Count -eq 1 -and $exact[0].IsValid -and $exact[0].FunctionName -eq 'Test-MtCisSpoGuestAccessExpiry') {
+                            $exact[0]
+                        }
+                    })
+                if ($expiry.Count -eq 1) { $checkId = $expiry[0].Id }
+                $matchesById = $expiry
+            } else {
+                $matchesById = @(Get-MtTest -Id $checkId -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq $checkId })
+            }
+            $known = if ($matchesById.Count -eq 1) { $matchesById[0] }
             $missing = if (-not $known) {
-                "the installed Maester ($version) does not have it"
+                if ($checkId -eq 'CIS.M365.7.2.9') { 'the guest access expiration check could not be uniquely identified' }
+                elseif ($matchesById.Count -gt 1) { 'more than one definition has this ID' }
+                else { "the installed Maester ($version) does not have it" }
+            } elseif ($v7.ContainsKey($checkId) -and (
+                    -not $known.IsValid -or $known.Benchmark.Version -ne '7.0.0' -or $known.FunctionName -ne $v7[$checkId] -or
+                    $known.Benchmark.Framework -ne 'cis-m365' -or $known.Benchmark.Requirement -ne $checkId.Substring(9))) {
+                $mappingUnknown = $true
+                if ($known.Benchmark.Version -like '8.*') { 'the CIS check changed in v8. The pack mapping needs to be updated' }
+                else { 'the expected CIS v7 check could not be confirmed. Review the pack mapping' }
             } elseif ($Parameter -and $known.PSObject.Properties['Parameters']) {
                 $names = @($known.Parameters | ForEach-Object { [string]$_.Name })
                 $absent = @($Parameter.Keys | Where-Object { [string]$_ -notin $names })
@@ -87,7 +125,10 @@
             $problem = $null
             $mtErrors = $null
             try {
-                $row = @(Invoke-MtTest @run -ErrorVariable mtErrors) | Select-Object -First 1
+                $rows = @(Invoke-MtTest @run -ErrorVariable mtErrors)
+                if ($v7.ContainsKey($checkId) -or $checkId -in 'CIS.M365.7.2.9', 'CIS.M365.7.2.8') {
+                    if ($rows.Count -eq 1 -and $rows[0].Id -eq $checkId) { $row = $rows[0] }
+                } else { $row = $rows | Select-Object -First 1 }
             } catch {
                 $problem = [string]$_.Exception.Message
             }
@@ -116,13 +157,22 @@
             }
         })
 
+    if ($LocalCheck) {
+        $checks += [pscustomobject]@{
+            Id     = $LocalCheck.Id
+            Result = $LocalCheck.Result
+            Line   = "$($LocalCheck.Id) ($($LocalCheck.Result)). $($LocalCheck.Body)"
+            Body   = $LocalCheck.Body
+        }
+    }
+
     $failed = @($checks | Where-Object { $_.Result -eq 'Failed' }).Count -gt 0
     $errored = @($checks | Where-Object { $_.Result -eq 'Error' }).Count -gt 0
     $open = @($checks | Where-Object { $_.Result -notin $verdicts -and $_.Result -ne 'Error' }).Count -gt 0
     $investigate = @($checks | Where-Object { $_.Result -eq 'Investigate' }).Count -gt 0
 
     if (-not $failed -and $errored) { throw (@($checks | ForEach-Object { $_.Line }) -join ' ') }
-    if (-not $failed -and $open) {
+    if (-not $failed -and $open -and -not ($mappingUnknown -and $investigate)) {
         Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason (@($checks | ForEach-Object { $_.Line }) -join ' ')
         return $null
     }
@@ -135,7 +185,8 @@
     } else {
         $summary = @($checks | ForEach-Object { "**$($_.Id)** $($_.Result)" }) -join ', '
         $sections = @($checks | ForEach-Object { "#### $($_.Id)`n`n$($_.Body)" }) -join "`n`n"
-        $text = "Built-in checks: $summary. $lead`n`n$sections"
+        $label = if ($LocalCheck) { 'Checks:' } else { 'Built-in checks:' }
+        $text = "$label $summary. $lead`n`n$sections"
     }
 
     if ($failed) {

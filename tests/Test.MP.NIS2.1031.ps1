@@ -11,8 +11,10 @@
     one requires it to register security information. `CIS.M365.5.1.4.1` passes when only selected users or groups,
     or no one, can join devices to Microsoft Entra ID. The policies require a compliant or hybrid joined device for
     access to Microsoft cloud apps and to register security information, and only the users the entity selects can
-    join devices. The Conditional Access checks do not read what the policies exclude: users, groups, guests and,
-    for policies on all cloud apps, applications. Nor access to the entity's own network. The point asks that access
+    join devices. Neither Conditional Access check evaluates user or group exclusions or the types of guests
+    and external users excluded. CIS.M365.5.2.2.9 ignores application exclusions in CIS v7. In CIS v8, it
+    returns Investigate if it finds qualifying policies but all of them exclude applications by ID or by an
+    exclusion filter. The checks do not read access to the entity's own network. The point asks that access
     come only from devices the entity authorises. The checks read Conditional Access policies and the device join
     setting: reading what the policies require in place of the authorisation of devices is ours.
 
