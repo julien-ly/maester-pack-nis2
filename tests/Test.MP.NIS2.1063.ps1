@@ -9,13 +9,12 @@
     mechanisms to ensure that all employees, direct suppliers and service providers, wherever applicable, understand
     and follow the standard cyber hygiene practices that the relevant entities apply pursuant to point 8.1
     (10.1.2(a)). The test passes on either of two readings. A simulation automation counts when its status is
-    running, its last run falls within the last Nis2.AwarenessIntervalDays days, and its next run is scheduled
-    within the next Nis2.AwarenessIntervalDays days: the simulations repeat at that pace. A training campaign counts
-    when it was launched within that period, is in progress or completed, targets all users, and has no exclusion
-    target of any form (addresses, an address book or another type). The training campaigns exist only in Microsoft
+    running and the interval from its latest successful run to the next scheduled run fits the declared period.
+    A campaign launched in that period must be in progress or completed, include everyone and have an empty
+    address book exclusion. The training campaigns exist only in Microsoft
     Graph beta: when they cannot be read, the test decides on the automations alone, and asks for investigation when
     none counts. It fails when no automation and no campaign counts. It reads that a campaign was assigned to all
-    users, not that every user completed it. Attack simulation training ran a simulation automation within the
+    users, not that every user completed it. Attack simulation training completed a successful simulation run within the
     period that the entity declares, with its next run within the same period, or assigned a training campaign to
     all its users in that period. Who an automation reaches, which users completed a training, whether new employees
     are covered, what users learn, and awareness activities outside Microsoft Defender for Office 365 are not read.
@@ -30,7 +29,7 @@
     #>
     [MaesterTest(
         Id = 'MP.NIS2.1063',
-        Title = 'Attack simulation training ran a simulation automation, or assigned a training campaign to all users, within the number of days the entity sets (8.1.2(a), 10.1.2(a))',
+        Title = 'Attack simulation training completed a successful simulation run, or assigned a training campaign to all users, within the number of days the entity sets (8.1.2(a), 10.1.2(a))',
         Product = 'defender',
         Feature = 'anti-phishing',
         Area = 'email-protection',
@@ -59,12 +58,12 @@
     }
 
     $period = if ($AwarenessIntervalDays -eq 1) { 'day' } else { "$AwarenessIntervalDays days" }
+    $denied = 'Reading Attack simulation training requires the Microsoft Graph permission AttackSimulation.Read.All. Connect-Maester does not request it. For delegated access, consent once for the app Maester uses, for example with `Connect-MgGraph -Scopes ((Get-MtGraphScope) + ''AttackSimulation.Read.All'')`. For app-only access, grant the permission to the app.'
     try {
-        $automations = @(Invoke-MtGraphRequest -RelativeUri 'security/attackSimulation/simulationAutomations' -Select 'displayName', 'status', 'lastRunDateTime', 'nextRunDateTime')
+        $automations = @(Invoke-MtGraphRequest -RelativeUri 'security/attackSimulation/simulationAutomations' -Select 'id', 'displayName', 'status', 'nextRunDateTime')
     } catch {
-        $status = $null
-        try { $status = [int]$_.Exception.Response.StatusCode } catch { }
-        if ($status -in 401, 403 -or [string]$_ -match '(?i)\b(401|403)\b|Forbidden|Unauthorized|Authorization_RequestDenied|privileges') { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Reading Attack simulation training needs the Microsoft Graph permission AttackSimulation.Read.All, which Connect-Maester does not ask for. Delegated, consent it once for the app that Maester signs in with, for example with `Connect-MgGraph -Scopes ((Get-MtGraphScope) + ''AttackSimulation.Read.All'')`; app-only, give it to the app.' } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
+        if ((Get-MtNis2HttpStatus -ErrorRecord $_) -in 401, 403) { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason $denied }
+        else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
         return $null
     }
 
@@ -73,33 +72,82 @@
     try {
         $campaigns = @(Invoke-MtGraphRequest -RelativeUri 'security/attackSimulation/trainingCampaigns' -ApiVersion beta)
     } catch {
+        $code = Get-MtNis2HttpStatus -ErrorRecord $_
+        if ($code -in 401, 403) { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason $denied; return $null }
+        if ($code -notin 400, 404) { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_; return $null }
         $campaigns = $null
     }
 
     $now = (Get-Date).ToUniversalTime()
     $since = $now.AddDays(-$AwarenessIntervalDays)
     $rows = [System.Collections.Generic.List[object]]::new()
+    $unknownRuns = 0
     foreach ($a in $automations) {
-        $last = ConvertTo-MtNis2UtcDate -Value $a.lastRunDateTime
+        $last = $null
+        $runsRead = $false
         $next = ConvertTo-MtNis2UtcDate -Value $a.nextRunDateTime
-        # The next run must fall within the declared interval: an automation scheduled far ahead does not repeat within it.
-        $ok = ([string]$a.status -eq 'running' -and $last -and $last -ge $since -and $last -le $now -and $next -and $next -gt $now -and $next -le $now.AddDays($AwarenessIntervalDays))
-        $rows.Add([pscustomobject]@{ Kind = 'Simulation automation'; Name = [string]$a.displayName; Detail = "status $($a.status), last run $(if ($last) { $last.ToString('yyyy-MM-dd') } else { 'none' }), next run $(if ($next) { $next.ToString('yyyy-MM-dd') } else { 'none' })"; Counts = $ok })
+        if ($a.status -eq 'running' -and $next -gt $now) {
+            if (-not $a.id) { $unknownRuns++ }
+            else {
+                try {
+                    $runs = @(Invoke-MtGraphRequest -RelativeUri "security/attackSimulation/simulationAutomations/$([uri]::EscapeDataString([string]$a.id))/runs" -ErrorAction Stop)
+                } catch {
+                    if ((Get-MtNis2HttpStatus -ErrorRecord $_) -in 401, 403) { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason $denied }
+                    else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
+                    return $null
+                }
+                $runsRead = $true
+                foreach ($run in $runs) {
+                    if ($run.status -notin 'succeeded', 'failed', 'skipped', 'running') { $unknownRuns++; continue }
+                    if ($run.status -ne 'succeeded') { continue }
+                    $date = ConvertTo-MtNis2UtcDate -Value $run.startDateTime
+                    if (-not $date) { $unknownRuns++; continue }
+                    if ($date -le $now -and $date -gt $last) { $last = $date }
+                }
+            }
+        }
+        $ok = ($last -and $last -ge $since -and ($next - $last).TotalDays -le $AwarenessIntervalDays)
+        $rows.Add([pscustomobject]@{ Kind = 'Simulation automation'; Name = [string]$a.displayName; Detail = "status $($a.status), last successful run $(if ($last) { $last.ToString('yyyy-MM-dd') } elseif (-not $runsRead) { 'not read' } else { 'none' }), next run $(if ($next) { $next.ToString('yyyy-MM-dd') } else { 'none' })"; Counts = $ok })
     }
+    $unknownTargets = 0
     foreach ($c in @($campaigns)) {
         if (-not $c) { continue }
         $launch = ConvertTo-MtNis2UtcDate -Value $c.campaignSchedule.launchDateTime
         $status = [string]$c.campaignSchedule.status
-        $all = [string]$c.includedAccountTarget.type -eq 'includeAll'
-        # Any exclusion target counts as an exclusion, whatever its form: a list of addresses, an address book or another type.
-        $xt = $c.excludedAccountTarget
-        # An address book target with no address excludes nobody; any other type than unknown or an address book counts as an exclusion.
-        $excluded = $xt -and (@($xt.accountTargetEmails | Where-Object { $_ }).Count -gt 0 -or ([string]$xt.type -and [string]$xt.type -notin 'unknown', 'addressBook'))
-        $ok = ($launch -and $launch -ge $since -and $launch -le $now -and $status -in 'inProgress', 'completed' -and $all -and -not $excluded)
-        $rows.Add([pscustomobject]@{ Kind = 'Training campaign'; Name = [string]$c.displayName; Detail = "status $status, launch $(if ($launch) { $launch.ToString('yyyy-MM-dd') } else { 'none' }), $(if ($all -and -not $excluded) { 'all users' } elseif ($all) { 'all users with exclusions' } else { 'selected users' })"; Counts = $ok })
+        $candidate = ($launch -and $launch -ge $since -and $launch -le $now -and $status -in 'inProgress', 'completed')
+        $targets = 'not read'
+        $all = $false; $excluded = $false; $unknown = $false
+        if ($candidate -and -not $c.id) { $unknown = $true; $unknownTargets++ }
+        elseif ($candidate) {
+            $read = @{}
+            foreach ($t in 'includedAccountTarget', 'excludedAccountTarget') {
+                try {
+                    $read[$t] = Invoke-MtGraphRequest -RelativeUri "security/attackSimulation/trainingCampaigns/$([uri]::EscapeDataString([string]$c.id))/$t" -ApiVersion beta
+                } catch {
+                    $code = Get-MtNis2HttpStatus -ErrorRecord $_
+                    if ($code -in 401, 403) { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason $denied; return $null }
+                    if ($code -ne 404) { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_; return $null }
+                    $unknown = $true
+                }
+            }
+            if ([string]$read['includedAccountTarget'].type -in '', 'unknown', 'unknownFutureValue') { $unknown = $true }
+            $xt = $read['excludedAccountTarget']
+            $xAddresses = if ($xt) { @($xt.accountTargetEmails | Where-Object { $_ }).Count } else { 0 }
+            if (-not $unknown -and (-not $xt -or ([string]$xt.type -in '', 'unknown', 'unknownFutureValue' -and $xAddresses -eq 0))) { $unknown = $true }
+            if (-not $unknown) {
+                $all = [string]$read['includedAccountTarget'].type -eq 'includeAll'
+                $excluded = $xAddresses -gt 0 -or [string]$xt.type -ne 'addressBook'
+                $targets = if ($all -and -not $excluded) { 'all users' } elseif ($all) { 'all users with exclusions' } else { 'selected users' }
+            } else {
+                $unknownTargets++
+                $targets = 'unknown targets'
+            }
+        }
+        $ok = ($candidate -and -not $unknown -and $all -and -not $excluded)
+        $rows.Add([pscustomobject]@{ Kind = 'Training campaign'; Name = [string]$c.displayName; Detail = "status $status, launch $(if ($launch) { $launch.ToString('yyyy-MM-dd') } else { 'none' }), $targets"; Counts = $ok })
     }
 
-    $lead = "A pass supports points 8.1.2(a) and 10.1.2(a) for Attack simulation training: within the last $period, a simulation automation ran with its next run due within the same period, or a training campaign was assigned to all users. Systems and services outside this Microsoft 365 tenant are not read."
+    $lead = "A pass supports points 8.1.2(a) and 10.1.2(a) for Attack simulation training: within the last $period, a simulation succeeded with its next run due within the declared interval, or a training campaign was assigned to all users. Systems and services outside this Microsoft 365 tenant are not read."
     $table = "| Kind | Name | Read | Counts |`n| --- | --- | --- | --- |`n"
     foreach ($r in @($rows | Sort-Object { -not $_.Counts } | Select-Object -First 20)) { $table += "| $($r.Kind) | $(Get-MtSafeMarkdown -Text $r.Name) | $(Get-MtSafeMarkdown -Text $r.Detail) | $(if ($r.Counts) { 'Yes' } else { 'No' }) |`n" }
     if ($rows.Count -eq 0) { $table = '' }
@@ -108,10 +156,14 @@
         Add-MtTestResultDetail -Result "$lead`n`nWell done. $(Format-MtNis2Count -Count $counted.Count -Singular 'activity' -Plural 'activities') of Attack simulation training $(if ($counted.Count -eq 1) { 'counts' } else { 'count' }) within the last $period (20 at most below).`n`n$table"
         return $true
     }
+    if ($unknownRuns -or $unknownTargets) {
+        Add-MtTestResultDetail -Result "$lead`n`nRun history or campaign targets could not be verified. Check AttackSimulation.Read.All and the service response.`n`n$table" -Investigate
+        return $null
+    }
     if ($null -eq $campaigns) {
         Add-MtTestResultDetail -Result "$lead This run is not a pass yet.`n`nNo simulation automation counts, and the training campaigns, which only Microsoft Graph beta gives, could not be read.`n`n$table" -Investigate
         return $null
     }
-    Add-MtTestResultDetail -Result "$lead This run is not a pass.`n`nNo running simulation automation ran within the last $period with its next run in the next $period, and no training campaign was assigned to all users and launched in that period (20 at most below).`n`n$table"
+    Add-MtTestResultDetail -Result "$lead This run is not a pass.`n`nNo automation shows a successful run and a scheduled run within the declared interval, and no training campaign was assigned to all users and launched in that period$(if ($rows.Count) { ' (20 at most below)' }).`n`n$table"
     return $false
 }

@@ -4,14 +4,10 @@
     Runs AD-KRBTGT-01 with the entity's interval as technical evidence for point 11.6.2(c) of the Annex to Implementing Regulation (EU) 2024/2690.
 
     .DESCRIPTION
-    Point 11.6.2(c) asks the relevant entities to require the change of authentication credentials initially, at
-    predefined intervals and upon suspicion that the credentials were compromised. AD-KRBTGT-01 reads when the
-    password of the krbtgt account of the Active Directory domain was last set, and fails when that is longer ago
-    than the given number of days. The Regulation sets no interval: this test passes the entity's own, from the
-    Nis2.KrbtgtRotationDays setting, and is skipped when it gets no value. A pass supports the predefined
-    intervals part of 11.6.2(c) for one credential of the domain, the password from which its Key Distribution
-    Center derives the key of Kerberos tickets; reading that password as an authentication credential of the point
-    is an interpretation. It does not show a change upon suspicion of compromise, nor the credentials of users.
+    A pass supports the rotation interval in point 11.6.2(c) for the domain krbtgt password. Its recorded age is
+    within the declared interval. An absent change date also causes failure. AD-KRBTGT-01 compares the recorded
+    age to Nis2.KrbtgtRotationDays. The use of local time for the current date and UTC for the last change can
+    affect the verdict close to the threshold.
 
     .LINK
     https://eur-lex.europa.eu/eli/reg_impl/2024/2690/oj
@@ -47,5 +43,5 @@
     }
 
     $interval = if ($KrbtgtRotationDays -eq 1) { 'day' } else { "$KrbtgtRotationDays days" }
-    Invoke-MtNis2BuiltInCheck -Id 'AD-KRBTGT-01' -Parameter @{ MaximumPasswordAgeDays = $KrbtgtRotationDays } -Reading "A pass supports the predefined intervals part of point 11.6.2(c) for one credential of the domain, the password of the krbtgt account: it was changed within the last $interval."
+    Invoke-MtNis2BuiltInCheck -Id 'AD-KRBTGT-01' -Parameter @{ MaximumPasswordAgeDays = $KrbtgtRotationDays } -Reading "A pass supports the rotation interval in point 11.6.2(c) for the domain krbtgt password. Its recorded age is within the last $interval. An absent change date also causes failure."
 }

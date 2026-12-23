@@ -5,13 +5,13 @@ This test runs four built-in checks and requires all of them:
 - [MT.1153](https://maester.dev/docs/tests/MT.1153) passes when the Microsoft Defender Antivirus policies of Intune turn real-time monitoring on;
 - [MT.1150](https://maester.dev/docs/tests/MT.1150) passes when they turn cloud protection on;
 - [MT.1165](https://maester.dev/docs/tests/MT.1165) passes when they turn network protection on, in block or in audit mode;
-- [MT.1178](https://maester.dev/docs/tests/MT.1178) passes when every rule of the attack surface reduction Standard Protection baseline of Microsoft is set to block or audit in the Intune policies, the rules spread across profiles counted together.
+- [MT.1178](https://maester.dev/docs/tests/MT.1178) passes when every rule of the attack surface reduction Standard Protection baseline of Microsoft is set to block or audit in the Intune policies, counting rules across profiles whether assigned or not.
 
 The test fails when one check fails, even if another one did not reach a verdict. Otherwise it ends in error when a check ended in error, and is skipped when a check did not reach a verdict, with the result of each check in the reason.
 
-**What a pass supports.** Windows devices managed by Intune are set to detect or prevent malicious software. A rule, or network protection, in audit mode detects and does not block. The checks read the policies, not that devices apply them; not detection and response software other than Microsoft Defender. Signature updates are not read: `MT.1163` fixes an interval of one to four hours, which the Regulation does not set. This is technical evidence for 6.9.2, within that scope. Devices that Microsoft Intune does not manage, and systems outside this Microsoft 365 tenant, are not read.
+**What a pass supports.** A pass supports point 6.9.2 for the Intune policies that this connection can read. The policies configure Defender real-time and cloud protection. Network protection and the Standard Protection attack surface reduction rules use block or audit mode. Profiles can count without an assignment. MT.1153, MT.1150 and MT.1165 combine assigned profiles by default. DefenderEndpointPolicyFiltering set to All includes unassigned profiles. MT.1178 combines rules across all matching profiles, assigned or not. Audit mode records events without blocking. The checks do not establish coverage of the same device, deployment or signature updates. A missing device count can also result from a failed read.
 
-**Interpretation.** Point 6.9.2 asks for measures that detect or prevent the use of malicious software. The checks read the antivirus and attack surface reduction settings that Intune assigns: reading these settings as the measures in place is ours.
+**Interpretation.** Point 6.9.2 asks for measures that detect or prevent the use of malicious software. The checks read the antivirus and attack surface reduction settings in Intune policies: reading these settings as the measures in place is ours.
 
 **What a fail means.** At least one of these protections is off, or a rule of the baseline is not set to block or audit. Read the results of the checks under **What Maester found**.
 

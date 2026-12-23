@@ -4,20 +4,16 @@
     Runs MT.1053 as technical evidence for point 12.4.1 of the Annex to Implementing Regulation (EU) 2024/2690.
 
     .DESCRIPTION
-    Point 12.4.1 of the Annex to Implementing Regulation (EU) 2024/2690 asks that the relevant entities develop and
-    maintain a complete, accurate, up-to-date and consistent inventory of their assets. MT.1053 passes when a device
-    clean-up rule is set in Intune (`deviceInactivityBeforeRetirementInDays` above zero), whatever its number of
-    days. The device list of Intune hides devices that no longer check in, which keeps it up to date. Not the
-    completeness of the inventory, nor assets that Intune does not manage. The point asks for a complete, accurate
-    and up-to-date inventory of assets. The check shows one rule that keeps one inventory up to date: reading it as
-    evidence for 12.4.1 is ours.
+    A pass supports point 12.4.1. At least one Intune cleanup rule that this connection can read sets an
+    inactivity period. A rule for a single platform can suffice. MT.1053 does not check that every platform has
+    a rule or that cleanup covers the entire inventory.
 
     .LINK
     https://eur-lex.europa.eu/eli/reg_impl/2024/2690/oj
     #>
     [MaesterTest(
         Id = 'MP.NIS2.1043',
-        Title = 'An Intune clean-up rule hides devices that stop checking in (12.4.1)',
+        Title = 'An Intune device cleanup rule sets an inactivity period (12.4.1)',
         Product = 'intune',
         Feature = 'tenant-administration',
         Area = 'devices',
@@ -34,5 +30,5 @@
     [OutputType([bool])]
     param()
 
-    Invoke-MtNis2BuiltInCheck -Id 'MT.1053' -Scope 'Devices that Microsoft Intune does not manage, and systems outside this Microsoft 365 tenant, are not read.' -Reading 'A pass supports point 12.4.1 for the device inventory of Microsoft Intune: a clean-up rule hides devices that stop checking in.'
+    Invoke-MtNis2BuiltInCheck -Id 'MT.1053' -Scope 'Devices that Microsoft Intune does not manage, and systems outside this Microsoft 365 tenant, are not read.' -Reading 'A pass supports point 12.4.1. At least one Intune cleanup rule that this connection can read sets an inactivity period. A rule for a single platform can suffice.'
 }

@@ -1,17 +1,17 @@
 Point 12.2.2(c) of the Annex to Commission Implementing Regulation (EU) 2024/2690 asks that the relevant entities provide in their asset handling policy that transfers take place in a secure manner, according to the type of asset.
 
-This test runs two built-in checks and requires all of them:
+This test requires both built-in checks to pass. [CIS.M365.3.2.1](https://maester.dev/docs/tests/CIS.M365.3.2.1) looks for an enabled data loss prevention policy (`Mode` set to `Enable`). [CIS.M365.3.2.2](https://maester.dev/docs/tests/CIS.M365.3.2.2) looks for an enabled policy covering Microsoft Teams for all accounts without administrative unit scope.
 
-- [CIS.M365.3.2.1](https://maester.dev/docs/tests/CIS.M365.3.2.1) passes when at least one data loss prevention policy that is not a Copilot policy is in enforcement mode (`Enable`);
-- [CIS.M365.3.2.2](https://maester.dev/docs/tests/CIS.M365.3.2.2) passes when at least one of them covers Microsoft Teams for all accounts, with no exception and no administrative unit scope, and is in enforcement mode.
+- Maester 3.0.0 excludes Copilot policies and does not read rules. A policy with a Teams exception cannot satisfy `CIS.M365.3.2.2`.
+- In Maester 3.1.0-rc04, `CIS.M365.3.2.1` requires an Exchange, SharePoint, OneDrive or Teams location. `CIS.M365.3.2.2` requires at least one enabled rule on the Teams policy. A qualifying policy without exceptions passes. If the only qualifying policies have Teams exceptions, the check returns `Investigate` for manual review.
 
-The test fails when one check fails, even if another one did not reach a verdict. Otherwise it ends in error when a check ended in error, and is skipped when a check did not reach a verdict, with the result of each check in the reason. Data loss prevention needs a licence that includes it, such as Microsoft 365 E3 for Exchange, SharePoint and OneDrive, or E5 for Teams chats and channels.
+A failed check takes precedence. Otherwise a missing licence or connection can leave the test without a verdict.
 
-**What a pass supports.** Rules apply to the sharing of sensitive information in Microsoft 365, Teams included. Not what the policies protect, nor transfers outside Microsoft 365. This is technical evidence for 12.2.2(c), within that scope. Systems and services outside this Microsoft 365 tenant are not read.
+**What a pass supports.** Data loss prevention policies are on, including for Teams. Neither version verifies whether a transfer is blocked.
 
-**Interpretation.** The point asks the asset handling policy to provide that transfers take place securely, according to the type of asset. The checks show that rules on the sharing of sensitive information are on: reading them as evidence for 12.2.2(c) is ours.
+**Interpretation.** Point 12.2.2(c) calls for secure transfers according to the type of asset. We treat these policy settings as partial evidence for transfers within Microsoft 365.
 
-**What a fail means.** No data loss prevention policy is in enforcement mode, or none covers Teams for all accounts: a policy in test mode, with a Teams exception or scoped to an administrative unit does not count. Read the results of the checks under **What Maester found**.
+**What a fail means.** No enabled policy meets the conditions of at least one check. For example, a Teams policy in test mode fails to qualify in both versions. In Maester 3.1.0-rc04 an enabled Teams policy without an enabled rule also fails to qualify. See the individual checks under **What Maester found**.
 
 #### Remediation action
 

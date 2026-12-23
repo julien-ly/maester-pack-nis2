@@ -14,6 +14,8 @@ DISA.V-273867 is a preview check in Maester, so this test is a preview test too:
 
 **What a fail means.** No idle session timeout is set, or the one the check reads is longer than the declared period. Read the check's own result under **What Maester found**.
 
+The first reported timeout may belong to the Azure portal. The check does not verify isOrganizationDefault or ApplicationId.
+
 #### Remediation action
 
 Turn on the idle session timeout with the declared period or a shorter one: see the remediation of [DISA.V-273867](https://maester.dev/docs/tests/DISA.V-273867) and [Idle session timeout for Microsoft 365](https://learn.microsoft.com/microsoft-365/admin/manage/idle-session-timeout-web-apps). Microsoft Graph documents five minutes as the shortest timeout: a declared period under five minutes can't be met with this setting.

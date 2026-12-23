@@ -35,5 +35,20 @@
     [OutputType([bool])]
     param()
 
+    try {
+        $state = Get-MtADDomainState -Categories @('Domain') -ErrorAction Stop
+    } catch {
+        $code = Get-MtNis2HttpStatus -ErrorRecord $_
+        if ($code -in 401, 403 -or (-not $code -and ($_.Exception -is [UnauthorizedAccessException] -or
+                $_.Exception.Message -match 'Access (is )?denied|insufficient access rights|accès refusé|Unauthorized|Forbidden|\b(401|403)\b'))) {
+            Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Check the directory permissions in the pack README.'
+            return $null
+        }
+        throw
+    }
+    if (-not $state.Domain) {
+        Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'The domain object could not be read. Check the directory connection and read permissions.'
+        return $null
+    }
     Invoke-MtNis2BuiltInCheck -Id 'AD-PWDPOL-05' -Reading 'A pass supports the confidentiality part of point 11.6.2(b) for the passwords that the default domain password policy governs: the policy does not store them using reversible encryption.'
 }

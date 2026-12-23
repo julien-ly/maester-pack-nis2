@@ -52,9 +52,8 @@
     try {
         $simulations = @(Invoke-MtGraphRequest -RelativeUri 'security/attackSimulation/simulations' -Select 'displayName', 'status', 'completionDateTime')
     } catch {
-        $status = $null
-        try { $status = [int]$_.Exception.Response.StatusCode } catch { }
-        if ($status -in 401, 403 -or [string]$_ -match '(?i)\b(401|403)\b|Forbidden|Unauthorized|Authorization_RequestDenied|privileges') { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Reading attack simulations needs the Microsoft Graph permission AttackSimulation.Read.All, which Connect-Maester does not ask for. Delegated, consent it once for the app that Maester signs in with, for example with `Connect-MgGraph -Scopes ((Get-MtGraphScope) + ''AttackSimulation.Read.All'')`; app-only, give it to the app.' } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
+        $status = Get-MtNis2HttpStatus -ErrorRecord $_
+        if ($status -in 401, 403 -or (-not $status -and [string]$_ -match '\b(401|403)\b|Forbidden|Unauthorized|Authorization_RequestDenied|privileges|Access (is )?denied|does not contain valid permissions|does not have valid roles|InsufficientPermissions')) { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Reading attack simulations needs the Microsoft Graph permission AttackSimulation.Read.All, which Connect-Maester does not ask for. Delegated, consent it once for the app that Maester signs in with, for example with `Connect-MgGraph -Scopes ((Get-MtGraphScope) + ''AttackSimulation.Read.All'')`; app-only, give it to the app.' } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
         return $null
     }
 

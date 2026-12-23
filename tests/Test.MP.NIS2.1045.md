@@ -10,6 +10,8 @@ Attack simulation training needs Microsoft Defender for Office 365 Plan 2. The R
 
 **What a fail means.** No attack simulation completed within the declared period. Read the details under **What Maester found**.
 
+The pack distinguishes a permission denial (401 or 403) from throttling or a service error, including for batch responses.
+
 #### Remediation action
 
 Run an attack simulation in Attack simulation training, in the Microsoft Defender portal, and schedule the next ones within the period. Before the run, give the account or the app that Maester connects with the permission AttackSimulation.Read.All.

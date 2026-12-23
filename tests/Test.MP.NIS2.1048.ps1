@@ -4,21 +4,18 @@
     Reads the tenant as technical evidence for point 12.4.1 of the Annex to Implementing Regulation (EU) 2024/2690.
 
     .DESCRIPTION
-    Point 12.4.1 asks the relevant entities to develop and maintain a complete, accurate, up-to-date and consistent
-    inventory of their assets. The test lists the devices that Intune manages and passes when each synced with
-    Intune within the last Nis2.DeviceSyncDays days (lastSyncDateTime). A device that never synced, or whose sync
-    date is in the future, is not up to date. The table shows the management agent of each device listed. It is
-    skipped when Intune manages no device. The Intune inventory holds no device whose state is older than the
-    entity's period: its entries are up to date. Not its completeness, nor its accuracy, nor assets that Intune does
-    not manage. The point asks for an accurate and up-to-date inventory. The test reads how recently each device
-    synced with Intune: reading the freshness of the sync in place of the accuracy of the inventory is ours.
+    Point 12.4.1 asks for a complete, accurate and up-to-date inventory. This test checks the last sync of each
+    device that this connection can read in Intune against Nis2.DeviceSyncDays. It allows five minutes of clock
+    skew into the future. The test counts Defender-only records (msSense) separately, reports device cleanup
+    rules and skips when no other device is visible. A recent sync supports the freshness of the inventory. It
+    cannot establish completeness or accuracy.
 
     .LINK
     https://eur-lex.europa.eu/eli/reg_impl/2024/2690/oj
     #>
     [MaesterTest(
         Id = 'MP.NIS2.1048',
-        Title = 'Every device that Intune manages synced within the number of days the entity sets (12.4.1)',
+        Title = 'Intune devices visible to this connection synced within the number of days the entity sets (12.4.1)',
         Product = 'intune',
         Feature = 'devices',
         Area = 'devices',
@@ -50,38 +47,60 @@
     try {
         $devices = @(Invoke-MtGraphRequest -RelativeUri 'deviceManagement/managedDevices' -Select 'deviceName', 'operatingSystem', 'lastSyncDateTime', 'managementAgent')
     } catch {
-        $status = $null
-        try { $status = [int]$_.Exception.Response.StatusCode } catch { }
-        if ($status -in 401, 403 -or [string]$_ -match '(?i)\b(401|403)\b|Forbidden|Unauthorized|Authorization_RequestDenied|privileges') { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Reading the devices managed by Intune was refused: the test needs DeviceManagementManagedDevices.Read.All.' } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
+        $status = Get-MtNis2HttpStatus -ErrorRecord $_
+        if ($status -in 401, 403) { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Access to Intune devices was refused: the test needs DeviceManagementManagedDevices.Read.All.' } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
         return $null
     }
 
+    $cleanupUnread = $false
+    try {
+        $cleanup = @(Invoke-MtGraphRequest -RelativeUri 'deviceManagement/managedDeviceCleanupRules' -ApiVersion beta)
+    } catch {
+        $cleanup = @()
+        $cleanupUnread = $true
+    }
+
+    $sense = @($devices | Where-Object { $_.managementAgent -eq 'msSense' }).Count
+    $devices = @($devices | Where-Object { $_.managementAgent -ne 'msSense' })
+    $notes = @(
+        if ($cleanupUnread) { 'Cleanup rules could not be read.' }
+        if ($sense) { "Defender only (msSense), counted separately: $sense." }
+        foreach ($rule in $cleanup) {
+            $platform = Get-MtSafeMarkdown -Text ([string]$rule.deviceCleanupRulePlatformType)
+            $days = 0
+            if (-not [int]::TryParse([string]$rule.deviceInactivityBeforeRetirementInDays, [ref]$days)) {
+                'Cleanup rule interval could not be read.'
+                continue
+            }
+            "The cleanup rule for $platform can hide devices in Intune reports after $days days."
+        }
+    ) -join ' '
     if ($devices.Count -eq 0) {
-        Add-MtTestResultDetail -SkippedBecause NotApplicable
+        Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "This connection sees no Intune device to check. $notes"
         return $null
     }
     $now = (Get-Date).ToUniversalTime()
     $since = $now.AddDays(-$DeviceSyncDays)
-    # A device that never synced (no date, or 0001-01-01) or whose date is in the future is not up to date.
+    $latest = $now.AddMinutes(5)
     $stale = @(foreach ($d in $devices) {
             $synced = ConvertTo-MtNis2UtcDate -Value $d.lastSyncDateTime
-            if (-not $synced -or $synced -lt $since -or $synced -gt $now) {
+            if (-not $synced -or $synced -lt $since -or $synced -gt $latest) {
                 [pscustomobject]@{
                     Name   = [string]$d.deviceName
                     System = [string]$d.operatingSystem
                     Agent  = [string]$d.managementAgent
-                    Synced = if (-not $synced) { 'Never' } elseif ($synced -gt $now) { "$($synced.ToString('yyyy-MM-dd')), in the future" } else { $synced.ToString('yyyy-MM-dd') }
+                    Synced = if (-not $synced) { 'Never' } elseif ($synced -gt $latest) { "$($synced.ToString('yyyy-MM-dd')), in the future" } else { $synced.ToString('yyyy-MM-dd') }
                 }
             }
         })
-    $lead = "A pass supports point 12.4.1 for the device inventory of Microsoft Intune: every device synced within the last $period. Devices that Microsoft Intune does not manage, and systems outside this Microsoft 365 tenant, are not read."
+    $lead = "A pass supports point 12.4.1 for each Intune device that this connection can read. Its last sync falls within the last $period, allowing five minutes of clock skew into the future. $notes".Trim()
     $all = Format-MtNis2Count -Count $devices.Count -Singular 'device' -Plural 'devices'
     if ($stale.Count -eq 0) {
-        Add-MtTestResultDetail -Result "$lead`n`nWell done. The $all that Intune manages synced within the last $period."
+        Add-MtTestResultDetail -Result "$lead`n`nWell done. The $all in scope synced within the last $period."
         return $true
     }
     $table = "| Device | Operating system | Management agent | Last sync (UTC) |`n| --- | --- | --- | --- |`n"
     foreach ($d in @($stale | Select-Object -First 50)) { $table += "| $(Get-MtSafeMarkdown -Text $d.Name) | $(Get-MtSafeMarkdown -Text $d.System) | $(Get-MtSafeMarkdown -Text $d.Agent) | $($d.Synced) |`n" }
-    Add-MtTestResultDetail -Result "$lead This run is not a pass.`n`n$($stale.Count) of the $all that Intune manages $(if ($stale.Count -eq 1) { 'has' } else { 'have' }) not synced within the last $period (50 at most below).`n`n$table"
+    Add-MtTestResultDetail -Result "$lead This run is not a pass.`n`n$($stale.Count) of the $all in scope $(if ($stale.Count -eq 1) { 'has' } else { 'have' }) not synced within the last $period (50 at most below).`n`n$table"
     return $false
 }

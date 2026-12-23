@@ -6,14 +6,12 @@
     .DESCRIPTION
     Point 12.2.2(c) of the Annex to Implementing Regulation (EU) 2024/2690 asks that the relevant entities provide
     in their asset handling policy that transfers take place in a secure manner, according to the type of asset.
-    This test requires all of its checks. `CIS.M365.3.2.1` passes when at least one data loss prevention policy that
-    is not a Copilot policy is in enforcement mode; `CIS.M365.3.2.2`, when at least one of them covers Microsoft
-    Teams for all accounts, with no exception and no administrative unit scope, and is in enforcement mode. The
-    checks read the existence and mode of the policies, not their rules, their recipients nor their effect. Rules
-    apply to the sharing of sensitive information in Microsoft 365, Teams included. Not what the policies protect,
-    nor transfers outside Microsoft 365. The point asks the asset handling policy to provide that transfers take
-    place securely, according to the type of asset. The checks show that rules on the sharing of sensitive
-    information are on: reading them as evidence for 12.2.2(c) is ours.
+    Both checks require an enabled data loss prevention policy. CIS.M365.3.2.2 requires Teams coverage for
+    all accounts without administrative unit scope. Maester 3.0.0 excludes Copilot policies, ignores rules
+    and rejects Teams policies with exceptions. In Maester 3.1.0-rc04, CIS.M365.3.2.1 requires an Exchange,
+    SharePoint, OneDrive or Teams location. CIS.M365.3.2.2 requires an enabled rule. It returns Investigate
+    if every otherwise qualifying Teams policy has exceptions and at least one such policy exists.
+    Neither version verifies whether a transfer is blocked.
 
     .LINK
     https://eur-lex.europa.eu/eli/reg_impl/2024/2690/oj
@@ -37,5 +35,5 @@
     [OutputType([bool])]
     param()
 
-    Invoke-MtNis2BuiltInCheck -Id 'CIS.M365.3.2.1', 'CIS.M365.3.2.2' -Scope 'Systems and services outside this Microsoft 365 tenant are not read.' -Reading 'A pass supports point 12.2.2(c) for information in Microsoft 365: data loss prevention policies are on, Teams included.'
+    Invoke-MtNis2BuiltInCheck -Id 'CIS.M365.3.2.1', 'CIS.M365.3.2.2' -Scope 'Systems and services outside this Microsoft 365 tenant are not read.' -Reading 'A pass supports point 12.2.2(c) for information in Microsoft 365. The checks assess policy mode and Teams coverage. Maester 3.0.0 does not read rules. Maester 3.1.0-rc04 requires an enabled Teams policy with an enabled rule. Neither version verifies whether a transfer is blocked.'
 }

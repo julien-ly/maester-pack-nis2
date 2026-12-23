@@ -11,7 +11,7 @@ This test runs six built-in checks and requires all of them:
 
 The test fails when one check fails, even if another one did not reach a verdict. Otherwise it ends in error when a check ended in error, and is skipped when a check did not reach a verdict, with the result of each check in the reason. GitHub Secret Protection and GitHub Code Security for Azure DevOps, billed per active committer.
 
-**What a pass supports.** Security testing runs in the development life cycle of the organisation: secrets, vulnerable dependencies and code flaws are looked for in every repository, and secret pushes are blocked. Whether alerts are handled, other testing such as penetration tests, and repositories outside Azure Repos are not read. This is technical evidence for 6.2.2(d), within that scope. Azure DevOps organisations other than the one Maester connects to, and development platforms outside Microsoft, are not read.
+**What a pass supports.** The checks cover enrolment and scanning settings. They do not show whether scans ran. Disabling Marketplace tasks can prevent default scans. This is technical evidence within that scope.
 
 **Interpretation.** Point 6.2.2(d) asks for security testing processes. The checks read that scanning tools are on: reading them as those processes is ours.
 

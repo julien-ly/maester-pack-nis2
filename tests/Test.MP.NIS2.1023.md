@@ -2,7 +2,7 @@ Point 3.2.2 of the Annex to Commission Implementing Regulation (EU) 2024/2690 as
 
 Both checks must pass.
 
-- The pack runs `CISA.MS.EXO.16.1` when available. Otherwise it applies the same rule to `Get-MtExo -Request ProtectionAlert`. It counts rows with an expected `ExchangeObjectId` and `NotificationEnabled` on. The count must be exactly six, or seven if `Get-MtLicenseInformation -Product MdoV2` reports Plan 2. The seventh policy covers clicks on potentially malicious URLs. An empty list fails. As in Maester 3.0.0, a duplicate can mask a missing policy.
+- The pack reads `Get-MtExo -Request ProtectionAlert` on every version. It requires six distinct expected `ExchangeObjectId` values with `Disabled` false and `NotificationEnabled` true. The seventh policy, for potentially malicious URL clicks, is required when Maester reports Plan 2. Duplicate rows cannot replace a missing policy. With Maester 3.0, a missing `Get-AtpPolicyForO365` prevents a pass.
 - [ORCA.242](https://maester.dev/docs/tests/ORCA.242) checks the system alerts returned for automated investigation and response. It checks whether those alerts are enabled and ignores alerts that were not returned.
 
 A failed check takes precedence over an error, and an error takes precedence over a skipped check such as an access denial. This test and `ORCA.242` declare `ATP_ENTERPRISE`. In Maester builds with fix #2951, `ORCA.242` also skips when the Exchange Online session lacks `Get-AtpPolicyForO365`. Automated investigation and response requires Plan 2. A pass does not establish that the tenant has that plan.

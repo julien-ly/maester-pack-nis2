@@ -83,9 +83,10 @@
         $rules = @{}
         foreach ($p in $policies) { $rules[[string]$p.Guid] = @(Get-RetentionComplianceRule -Policy ([string]$p.Guid) -ErrorAction Stop | Where-Object { -not $_.PublishComplianceTag -and -not $_.ApplyComplianceTag }) }
     } catch {
+        $code = Get-MtNis2HttpStatus -ErrorRecord $_
         if ($_.Exception -is [System.Management.Automation.CommandNotFoundException] -or [string]$_ -match 'is not recognized') {
             Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'The retention cmdlets of Security & Compliance PowerShell are not available to this session: give the account or the app a role that reads retention, such as View-Only Retention Management.'
-        } elseif ([string]$_ -match '(?i)access denied|not authorized|unauthori[sz]ed|forbidden') {
+        } elseif ($code -in 401, 403 -or (-not $code -and [string]$_ -match 'access (is )?denied|not authorized|unauthori[sz]ed|forbidden|\b(401|403)\b')) {
             Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Reading retention was refused: give the account or the app a role that reads retention, such as View-Only Retention Management; an app gets it through a role group.'
         } else {
             Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_
@@ -100,7 +101,7 @@
         foreach ($p in $policies) {
             $targets = @($p.$prop | Where-Object { $_ })
             $adaptive = @($p.AdaptiveScopeLocation | Where-Object { $_ }).Count -gt 0
-            if ($targets.Count -eq 0) { continue }
+            if (-not $adaptive -and $targets.Count -eq 0) { continue }
             if (-not $p.Enabled -or [string]$p.Mode -ne 'Enforce') { continue }
             $keeps = @($rules[[string]$p.Guid] | Where-Object {
                     [string]$_.RetentionComplianceAction -in 'Keep', 'KeepAndDelete' -and
@@ -108,7 +109,7 @@
             if ($keeps.Count -eq 0) { continue }
             if (@($keeps | Where-Object { [string]$_.RetentionComplianceAction -eq 'KeepAndDelete' }).Count -gt 0) { $deletes = $true }
             # A rule with a query keeps only the content that matches it.
-            $whole = @($keeps | Where-Object { -not [string]$_.ContentMatchQuery }).Count -gt 0
+            $whole = @($keeps | Where-Object { -not [string]$_.ContentMatchQuery -and -not @($_.ExcludedItemClasses | Where-Object { $_ }).Count }).Count -gt 0
             # For Microsoft 365 groups, the policy covers the mailbox and the site of the group only when Applications names both;
             # an empty Applications is the default, which Learn documents as Exchange and SharePoint.
             $apps = [string](@($p.Applications | Where-Object { $_ }) -join ',')
@@ -123,7 +124,7 @@
     }
     $rows = @($rows)
 
-    $lead = "A pass supports points 1.1.1(h) and 12.2.2(b) for the locations in Nis2.RetentionPeriods: a Microsoft Purview retention policy keeps the whole of each for at least the period the entity sets. Systems and services outside this Microsoft 365 tenant are not read."
+    $lead = "A pass supports points 1.1.1(h) and 12.2.2(b) for the locations in Nis2.RetentionPeriods: a Microsoft Purview retention policy covers each declared location for the specified period. SharePoint excludes group-connected sites. Declare Microsoft365Groups for those sites. Systems and services outside this Microsoft 365 tenant are not read."
     $table = "| Location | Declared days | Policies | Deletes at the end | Result |`n| --- | --- | --- | --- | --- |`n"
     foreach ($r in $rows) { $table += "| $($r.Location) | $($r.Days) | $(Get-MtSafeMarkdown -Text $r.Policies) | $($r.Deletes) | $($r.State) |`n" }
     if (@($rows | Where-Object { $_.State -like 'No*' }).Count -gt 0) {

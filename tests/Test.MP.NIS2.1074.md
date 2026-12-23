@@ -1,6 +1,6 @@
 Point 11.6.2(b) of the Annex to Commission Implementing Regulation (EU) 2024/2690 asks that the relevant entities control the allocation to users and management of secret authentication information by a process that ensures the confidentiality of the information.
 
-When Maester provides both checks, the test runs [AD-GPOREP-17](https://maester.dev/docs/tests/AD-GPOREP-17) for `cpassword` and `AD-GPOREP-19` for listed default passwords. It runs `AD-GPOREP-17` alone only when the installed module records that it covers both checks. If the pack cannot confirm coverage, it skips the test and flags any finding already visible in the reports.
+With separate checks, as in Maester 3.0.0, a readable scan with no finding requires investigation because file read errors can be omitted. If a secret is reported, the test runs [AD-GPOREP-17](https://maester.dev/docs/tests/AD-GPOREP-17) for `cpassword` and `AD-GPOREP-19` for listed default passwords. When the installed catalogue confirms the merger, as in 3.1.0-rc04, it runs `AD-GPOREP-17` alone for both. If the pack cannot confirm coverage, it skips the test and flags any finding already visible in the reports.
 
 The test fails when one check fails, even if another one did not reach a verdict. Otherwise it ends in error when a check ended in error, and is skipped when a check did not reach a verdict, with the result of each check in the reason.
 
@@ -11,6 +11,8 @@ The test fails when one check fails, even if another one did not reach a verdict
 **Interpretation.** Point 11.6.2(b) asks for a process that keeps secret authentication information confidential. The checks read one place where that confidentiality is known to fail: reading their absence as part of that process is ours.
 
 **What a fail means.** At least one Group Policy object holds a `cpassword` attribute, or one of the common default passwords, in its SYSVOL files. Read the results of the checks under **What Maester found**.
+
+Maester 3.0 can omit SYSVOL file read errors. Verify the files before concluding that no password was found. A reported secret still fails. A linked GPO without a report prevents a pass. Orphan SYSVOL folders with no directory object are outside the inventory.
 
 #### Remediation action
 

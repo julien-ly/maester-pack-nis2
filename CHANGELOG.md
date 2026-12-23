@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.3.2
+
+All parent IDs are unchanged. As before, 70 of the 324 entries have a test. The pack still requires Maester 3.0 or later.
+
+- Require readable directory inventories, role assignments and review decisions. Missing accounts, hidden
+  groups and uncertain Conditional Access coverage can prevent a pass. Group exclusions are counted
+  separately.
+- Evaluate Intune assignments, filters, App Control base and supplemental policies, device cleanup and
+  pilot rings. Read ring targets through Graph beta. Allow five minutes for device sync clock differences.
+- Check protected items, excluded disks and the shortest applicable retention. Require an exact redundancy
+  setting. Include App Service slots and flag incomplete Azure network data. Keep resource IDs for paging.
+- Count distinct enabled alerts with notifications, ignore unlinked custom malware policies and check the
+  ORCA prerequisite on Maester 3.0. Read successful simulation runs, campaign targets and exclusions.
+  Review adaptive retention scopes and excluded item classes.
+- Check domain controllers against the forest inventory and exclude managed service accounts from the local
+  computer check. Incomplete linked GPO reports prevent a pass. A clean SYSVOL scan needs investigation
+  while AD-GPOREP-19 is still separate.
+- Allow the emergency access exceptions and two directory synchronization roles in 1073. Resolve
+  emergency accounts declared by user principal name. Other exclusions can still limit coverage.
+- Keep the sync verdict if the cleanup rules cannot be read. Ignore unset network protection and
+  unrelated Defender settings. Retry Intune intents by profile if the combined request returns HTTP 400.
+  Request up to 999 members per page for update rings. Check the visibility of empty exclusion groups.
+- Read settings in legacy Intune profiles that can reach a workstation. Flag incomplete device records.
+  Recognise App Control in Endpoint protection profiles and flag older policy templates for review.
+- Exclude reviews limited to service principals and use a culture-independent date in sign-in queries.
+  Check restricted authentication strengths and active PIM assignments missing from the member list.
+  A policy found only in Graph beta can call for investigation. Only v1.0 can establish coverage.
+- On Maester 3.0, verify that an included ring meets the deadline in 1028. In 1049 check multiple
+  diagnostic settings directly on both versions. Distinguish access denials from service errors.
+- Check Azure Files vault retention separately from snapshots. Match tag values case-sensitively and
+  allow `/` and `&`. Only a connected cross-environment peering counts as a direct link.
+- Skip 1063 on HTTP 401 or 403 when reading runs. Report other request failures as errors. An unreadable
+  run status or successful start time still calls for investigation if no other activity qualifies.
+- Match native results by ID. Only a diagnostic entry starting with uppercase `ERROR:` followed by a space
+  invalidates a pass. A failure keeps its verdict and shows a warning. Distinguish access denials from
+  service errors and clarify what delegated checks read.
+- Verified on simulated data with Maester 3.0.0 and 3.1.0-rc04. The revised AD checks still need
+  real-domain validation.
+
+**Tests whose verdict can change** (numbers after `MP.NIS2.`)
+
+- Test-specific rules and prerequisites affect 1003, 1014–1015, 1020–1021, 1023, 1025, 1028, 1033,
+  1039, 1044–1049, 1052–1053 and 1059–1076.
+- Shared handling of native results, errors and diagnostics affects 1001–1035, 1037–1041, 1043,
+  1049–1058 and 1074–1076.
+
 ## 0.3.1
 
 All parent IDs are unchanged. As before, 70 of the 324 entries have a test. The pack still requires Maester 3.0 or later.

@@ -47,5 +47,19 @@
         return $null
     }
 
+    try {
+        $inventory = Get-MtADDomainState -Categories @('Computers')
+        $computers = @($inventory.Computers | Where-Object { $_ })
+    } catch {
+        if ($_.Exception -is [UnauthorizedAccessException] -or [string]$_ -match 'access (?:is )?denied|insufficient access rights|accès refusé') {
+            Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Check read access to computer accounts in the domain.'
+        } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
+        return $null
+    }
+    if (-not $computers.Count -or @($computers | Where-Object { $null -eq $_.Enabled }).Count) {
+        Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'No readable computers or missing Enabled state.'
+        return $null
+    }
+
     Invoke-MtNis2BuiltInCheck -Id 'AD-DCOMP-06' -Parameter @{ MaximumInactiveDays = $ComputerInactiveDays } -Reading "A pass supports the deactivation part of point 11.5.4 for the computer accounts of the domain: none of them is still enabled after more than $ComputerInactiveDays days without a logon, as lastLogonTimestamp records it."
 }

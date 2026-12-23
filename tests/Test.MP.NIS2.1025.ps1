@@ -23,7 +23,7 @@
     #>
     [MaesterTest(
         Id = 'MP.NIS2.1025',
-        Title = 'Notifications of the assignment and activation of highly privileged roles, and of high-risk users, go to recipients set in the tenant (3.2.4)',
+        Title = 'Notifications of the assignment and activation of highly privileged roles, and of high-risk users, are configured for recipients in the tenant (3.2.4)',
         Product = 'entra',
         Feature = 'privileged-identity-management',
         Area = 'privileged-access',
@@ -39,6 +39,19 @@
     [CmdletBinding()]
     [OutputType([bool])]
     param()
+
+    try {
+        $roles = @(Get-MtRole -CisaHighlyPrivilegedRoles | Where-Object { $_ })
+    } catch {
+        if ((Get-MtNis2HttpStatus -ErrorRecord $_) -in 401, 403) {
+            Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Check RoleManagement.Read.Directory.'
+        } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
+        return $null
+    }
+    if (-not $roles.Count) {
+        Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'The list of CISA highly privileged roles is empty.'
+        return $null
+    }
 
     Invoke-MtNis2BuiltInCheck -Id 'CISA.MS.AAD.7.7', 'CISA.MS.AAD.7.8', 'CISA.MS.AAD.7.9', 'CISA.MS.AAD.2.2' -Reading 'A pass supports point 3.2.4 for two kinds of events: assigning or activating highly privileged roles, and users at high risk, are set to notify recipients.'
 }

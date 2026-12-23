@@ -17,6 +17,8 @@ Conditional Access needs Microsoft Entra ID P1.
 
 **What to keep.** A download of the sign-in logs, in the Microsoft Entra admin center under Entra ID > Monitoring & health > Sign-in logs > Download, shows for each sign-in which Conditional Access policies applied, which the check does not read. Choose JSON to keep the results of report-only policies too.
 
+The policy may exclude Microsoft Rights Management Services. Other user exclusions and the strength of custom methods remain outside the verdict.
+
 #### Remediation action
 
 Follow the remediation of [CIS.M365.5.2.2.2](https://maester.dev/docs/tests/CIS.M365.5.2.2.2).

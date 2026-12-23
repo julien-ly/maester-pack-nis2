@@ -8,6 +8,8 @@ This test runs the built-in check [MT.1008](https://maester.dev/docs/tests/MT.10
 
 Conditional Access needs Microsoft Entra ID P1.
 
+The test first reads Conditional Access policies. A refusal skips the test. Other errors stop the check.
+
 **What a pass supports.** Unless the policy excludes them or offers another control as an alternative, sign-ins to the services that the policy targets require multifactor authentication. Microsoft documents that the Windows Azure Service Management API covers Azure Resource Manager and the Azure portal, which also covers the Microsoft Entra admin center, and through them tools such as Azure PowerShell and Azure CLI, but not Microsoft Graph PowerShell nor Azure DevOps; and that the Microsoft Admin Portals are the Exchange admin center, the Azure portal, the Microsoft Office 365 portal and the Microsoft 365 security and compliance center. This is technical evidence for the authentication part of 11.4.2(c), for these administration systems. Not evaluated:
 
 - the users, groups, roles and guest or external user types that the policy excludes, and the applications it excludes, by list or by filter, when it includes all cloud apps;

@@ -6,7 +6,7 @@ This test runs seven built-in checks and requires all of them:
 - [AZDO.1016](https://maester.dev/docs/tests/AZDO.1016) passes when the job authorization scope of non-release pipelines is limited to the current project;
 - [AZDO.1017](https://maester.dev/docs/tests/AZDO.1017) passes when the job authorization scope of classic release pipelines is limited to the current project;
 - [AZDO.1018](https://maester.dev/docs/tests/AZDO.1018) passes when YAML pipelines can reach only the repositories they reference explicitly;
-- [AZDO.1022](https://maester.dev/docs/tests/AZDO.1022) passes when pull requests from forked GitHub repositories are built with protections on;
+- [AZDO.1022](https://maester.dev/docs/tests/AZDO.1022) passes when `forkProtectionEnabled` is true. AZDO.1022 uses forkProtectionEnabled. The displayed settings for secrets, job scope and the comment requirement do not determine its verdict;
 - [AZDO.1023](https://maester.dev/docs/tests/AZDO.1023) passes when tasks from the Visual Studio Marketplace are disabled;
 - [AZDO.1025](https://maester.dev/docs/tests/AZDO.1025) passes when the arguments of shell tasks are validated.
 

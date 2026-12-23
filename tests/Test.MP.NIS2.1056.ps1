@@ -10,9 +10,8 @@
     pass when new repositories are enrolled in Secret Protection and Code Security automatically, `AZDO.1040` and
     `AZDO.1043` when every existing Git repository is enrolled in them, `AZDO.1041` when push protection blocks
     secrets, and `AZDO.1044` when dependency scanning and CodeQL alerts are on. They are skipped when the
-    organisation uses the bundled Advanced Security plan, or when there is no repository to read. Security testing
-    runs in the development life cycle of the organisation: secrets, vulnerable dependencies and code flaws are
-    looked for in every repository, and secret pushes are blocked. Whether alerts are handled, other testing such as
+    organisation uses the bundled Advanced Security plan, or when there is no repository to read. The checks read the scanning settings.
+    Whether alerts are handled, other testing such as
     penetration tests, and repositories outside Azure Repos are not read. Point 6.2.2(d) asks for security testing
     processes. The checks read that scanning tools are on: reading them as those processes is ours.
 
@@ -38,5 +37,5 @@
     [OutputType([bool])]
     param()
 
-    Invoke-MtNis2BuiltInCheck -Id 'AZDO.1039', 'AZDO.1040', 'AZDO.1041', 'AZDO.1042', 'AZDO.1043', 'AZDO.1044' -Scope 'Azure DevOps organisations other than the one Maester connects to, and development platforms outside Microsoft, are not read.' -Reading 'A pass supports point 6.2.2(d) for the Git repositories of the Azure DevOps organisation: they are scanned for secrets, vulnerable dependencies and code flaws.'
+    Invoke-MtNis2BuiltInCheck -Id 'AZDO.1039', 'AZDO.1040', 'AZDO.1041', 'AZDO.1042', 'AZDO.1043', 'AZDO.1044' -Scope 'Azure DevOps organisations other than the one Maester connects to, and development platforms outside Microsoft, are not read.' -Reading 'A pass supports point 6.2.2(d) for the Git repositories of the Azure DevOps organisation: The checks cover enrolment and scanning settings. They do not show whether scans ran. Disabling Marketplace tasks can prevent default scans.'
 }

@@ -10,6 +10,8 @@ The Regulation sets no period, so the pack has no default: the test is skipped w
 
 The setting starts at 14 days because Microsoft documents that `lastLogonTimestamp` is updated only when its value is 9 to 14 days older than the logon: a computer in use can look inactive for up to 14 days.
 
+The test is skipped if the computer inventory is empty or a computer has no `Enabled` state.
+
 **What a pass supports.** At the time of the run, no enabled computer account of the domain has gone longer than the declared period without a logon. This is technical evidence for the deactivation part of 11.5.4, for the computer accounts of the domain only. It does not show the review, nor that a computer still in use is still needed, and it does not read user accounts. Only this Active Directory domain is read: other domains and forests, Microsoft Entra ID and other directories are not.
 
 **What an investigation means.** At least one enabled computer has not logged on for longer than the declared period, or never has: the check asks for a review instead of failing. An enabled computer that has never logged on is listed whatever the period, so a computer account created in advance shows up from its creation. With a period close to 14 days, computers in use can be listed too. Read the check's own result under **What Maester found**, which lists up to ten of them.

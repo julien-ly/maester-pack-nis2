@@ -47,15 +47,17 @@
     }
     # MT.1065 passes when there is no Recovery Services vault to read: the test is skipped instead.
     try {
-        $vaults = @(Invoke-MtAzureResourceGraphRequest -Query "Resources | where type =~ 'Microsoft.RecoveryServices/vaults' | project id")
+        $vaults = @(Invoke-MtAzureResourceGraphRequest -Query "Resources | where type =~ 'Microsoft.RecoveryServices/vaults' | project id | order by id asc")
     } catch {
-        $why = ([string]$_.Exception.Message -split "`n")[0]; if ($why.Length -gt 300) { $why = $why.Substring(0, 300) + '...' }; Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "Azure Resource Graph could not be read: Maester is not connected to Azure, or the query was refused; the connection needs Reader on the subscriptions of the vaults. The error: $why"
+        $code = Get-MtNis2HttpStatus -ErrorRecord $_
+        if ($code -notin 401, 403) { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_; return $null }
+        Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "Azure Resource Graph denied access ($code). Check the Reader role on the subscriptions."
         return $null
     }
     if ($vaults.Count -eq 0) {
-        Add-MtTestResultDetail -SkippedBecause NotApplicable
+        Add-MtTestResultDetail -SkippedBecause NotApplicable -Result 'This Azure connection reads no Recovery Services vault.'
         return $null
     }
 
-    Invoke-MtNis2BuiltInCheck -Id 'MT.1065' -Scope 'Azure subscriptions that the signed-in identity cannot read, and systems outside this Microsoft environment, are not read.' -Reading 'A pass supports point 4.2.2(d) for the backup copies in Recovery Services vaults: soft delete protects them on every vault.'
+    Invoke-MtNis2BuiltInCheck -Id 'MT.1065' -Scope 'The result covers only the Azure resources this connection can read. Systems outside this Microsoft environment are outside the test.' -Reading 'A pass supports point 4.2.2(d) for the backup copies in Recovery Services vaults: soft delete protects them on every vault this connection can read.'
 }

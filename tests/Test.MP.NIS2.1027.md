@@ -1,6 +1,6 @@
 Point 6.3.2(b) of the Annex to Commission Implementing Regulation (EU) 2024/2690 asks that the relevant entities lay down and implement processes and tools to enforce the secure configurations they lay down, for newly installed systems and for systems in operation.
 
-This test runs one built-in check, [CIS.M365.4.1](https://maester.dev/docs/tests/CIS.M365.4.1), which reads the settings of Microsoft Intune and passes when a device with no compliance policy assigned is marked not compliant (`secureByDefault`).
+This test runs one built-in check, [CIS.M365.4.1](https://maester.dev/docs/tests/CIS.M365.4.1), which reads the Microsoft Intune setting that this connection can read and passes when a device with no compliance policy assigned is marked not compliant (`secureByDefault`).
 
 The test takes the verdict of the check: it is skipped when the check does not reach a verdict, such as for a missing licence or connection, and ends in error when the check does.
 

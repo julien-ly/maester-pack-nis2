@@ -8,7 +8,7 @@ This test runs three built-in checks and requires all of them:
 
 The test fails when one check fails, even if another one did not reach a verdict. Otherwise it ends in error when a check ended in error, and is skipped when a check did not reach a verdict, with the result of each check in the reason.
 
-**What a pass supports.** Security requirements on who shapes the development environment are applied in the GitHub organisation: repositories and teams are created by those the organisation chooses, and members start with strict permissions. Repository rules, Actions settings and other organisations are not read. `CIS.GH.1.2.3` and `CIS.GH.1.2.4` are left out: when members can delete repositories or issues, they ask for a manual review instead of failing. This is technical evidence for 6.2.2(c), within that scope. GitHub organisations other than the one Maester connects to, and other development platforms, are not read.
+**What a pass supports.** Members cannot create public or private repositories or teams, and their base repository permission is `none` or `read`. Internal repository creation is informational.
 
 **Interpretation.** Point 6.2.2(c) asks the entity to lay down security requirements for its development environments. The checks read settings that apply requirements of this kind: reading them in place of the entity's own requirements is ours.
 

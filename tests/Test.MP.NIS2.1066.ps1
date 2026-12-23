@@ -7,22 +7,20 @@
     Point 6.7.2(h) asks the relevant entities to allow connections of service providers only after an authorisation
     request and for a set time period, such as the duration of a maintenance operation. The entity declares in
     Nis2.ServiceProviderGroupId the group whose membership gives its service providers their access. The test reads
-    the users who are members of the group now, nested groups included, and, for each, how the membership is held. A
+    the current members of the group, nested groups included, and, for each, how the membership is held. A
     membership counts as time-bound when Privileged Identity Management for groups shows it activated from an
     eligible assignment, or assigned with an end date, or when an access package that gives the group with the
     Member role was delivered to the user with an expiration. The test lists the access packages, then reads each
     one by its ID with its resource roles and scopes, as Microsoft documents it; a package that gives the group with
-    the Owner role is not counted. It fails when a member holds the membership with none of these, as a permanent
-    member. It asks for investigation when such a member may hold it through a nested group. It is skipped when the
-    group has no member and no eligible member, when reading Privileged Identity Management for groups or the access
-    packages is refused, with the missing permission named, and when either cannot be read for another reason, with
-    the reason given. One answer is read otherwise: for a group that Privileged Identity Management does not manage,
-    Microsoft Graph answers 400 with the message Resource type not supported for onboarding, and the test then reads
-    the group as one without Privileged Identity Management, judged on its access packages alone; any other 400
-    skips it. A dynamic group can be limited in time neither by Privileged Identity Management nor by an access
-    package: its members are reported as holding it permanently. Eligible members, who must request activation, are
-    reported. Whether a member requested the access is not read. A member who holds the group through a time-bound
-    path and through another path is counted on the time-bound one: the test does not look for the second path.
+    the Owner role is not counted. An explicitly permanent assignment fails even with an expiring access package.
+    The test also lists active assignments missing from the membership list. A permanent assignment fails.
+    An activation or an assignment with an end date missing from that list calls for investigation, as does
+    a non-user or a member without visible evidence of a time limit. The test skips an empty group with no
+    active or eligible member. A refusal to read assignments or access packages (401 or 403) skips the test.
+    If Microsoft Graph answers 400 with Resource type not supported for onboarding, the test judges the group
+    on access packages alone. Other read failures are errors.
+    Eligible members, who must request activation, are reported. Whether a member requested access is
+    not read. Access packages are limited to those visible to the caller.
     Access given outside the group, such as direct role or application assignments, is not read. The service
     providers who hold the group now hold it for a set time, through an activation, an end date or an expiring
     access package. Whether each request was approved, what the group gives access to, and service provider accounts
@@ -67,78 +65,84 @@
     $groupId = $ServiceProviderGroupId.ToLowerInvariant()
     try {
         $group = $null
-        try { $group = Invoke-MtGraphRequest -RelativeUri "groups/$groupId" -Select 'id', 'displayName' -DisableCache } catch {
-            if ([string]$_ -notmatch '(?i)\b404\b|NotFound') { throw }
+        try { $group = Invoke-MtGraphRequest -RelativeUri "groups/$groupId" -Select 'id', 'displayName' } catch {
+            if ((Get-MtNis2HttpStatus -ErrorRecord $_) -ne 404) { throw }
         }
         if (-not $group) {
             Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "Nis2.ServiceProviderGroupId: no group has the object ID $groupId."
             return $null
         }
-        $members = @(Invoke-MtGraphRequest -RelativeUri "groups/$groupId/transitiveMembers/microsoft.graph.user" -Select 'id', 'displayName', 'userPrincipalName' -QueryParameters @{ '$count' = 'true' })
-        $direct = @(Invoke-MtGraphRequest -RelativeUri "groups/$groupId/members/microsoft.graph.user" -Select 'id' | ForEach-Object { [string]$_.id })
+        $members = @(Invoke-MtGraphRequest -RelativeUri "groups/$groupId/transitiveMembers" -Select 'id', 'displayName')
+        $direct = @(Invoke-MtGraphRequest -RelativeUri "groups/$groupId/members" -Select 'id' | ForEach-Object { [string]$_.id })
     } catch {
-        $status = $null
-        try { $status = [int]$_.Exception.Response.StatusCode } catch { }
-        if ($status -in 401, 403 -or [string]$_ -match '(?i)\b(401|403)\b|Forbidden|Unauthorized|Authorization_RequestDenied|privileges') { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Reading the group and its members was refused: the test needs GroupMember.Read.All.' } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
+        $status = Get-MtNis2HttpStatus -ErrorRecord $_
+        if ($status -in 401, 403) { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Reading the group and its members was refused: the test needs GroupMember.Read.All.' } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
         return $null
     }
 
-    # Privileged Identity Management for groups: active memberships and eligible members. Unreadable: the test is skipped with the reason.
+    # Privileged Identity Management for groups: active memberships and eligible members.
     $active = $null; $eligible = $null; $unmanaged = $false; $pimError = $null
     try {
-        $active = @(Invoke-MtGraphRequest -RelativeUri 'identityGovernance/privilegedAccess/group/assignmentScheduleInstances' -Filter "groupId eq '$groupId'" -DisableCache | Where-Object { [string]$_.accessId -eq 'member' })
-        $eligible = @(Invoke-MtGraphRequest -RelativeUri 'identityGovernance/privilegedAccess/group/eligibilityScheduleInstances' -Filter "groupId eq '$groupId'" -DisableCache | Where-Object { [string]$_.accessId -eq 'member' })
+        $active = @(Invoke-MtGraphRequest -RelativeUri 'identityGovernance/privilegedAccess/group/assignmentScheduleInstances' -Filter "groupId eq '$groupId'" | Where-Object { [string]$_.accessId -eq 'member' })
+        $eligible = @(Invoke-MtGraphRequest -RelativeUri 'identityGovernance/privilegedAccess/group/eligibilityScheduleInstances' -Filter "groupId eq '$groupId'" | Where-Object { [string]$_.accessId -eq 'member' })
     } catch { $pimError = $_ }
     if ($pimError) {
         $text = "$pimError $($pimError.Exception.Message) $($pimError.ErrorDetails.Message)"
-        if ($text -match '(?i)\b400\b|BadRequest' -and $text -match '(?i)Resource type not supported for onboarding') {
+        $status = Get-MtNis2HttpStatus -ErrorRecord $pimError
+        if ($status -eq 400 -and $text -match '(?i)Resource type not supported for onboarding') {
             # Seen in the lab: for a group that Privileged Identity Management does not manage, Microsoft Graph answers 400 with this
-            # message. Only this answer is read as a group without Privileged Identity Management; any other error skips the test.
+            # message. Only this answer is read as a group without Privileged Identity Management.
             $active = @(); $eligible = @(); $unmanaged = $true
-        } elseif ($text -match '(?i)\b(401|403)\b|Forbidden|Unauthorized|Authorization_RequestDenied|PermissionScopeNotGranted') {
+        } elseif ($status -in 401, 403) {
             Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Reading Privileged Identity Management for groups was refused: the test needs PrivilegedAssignmentSchedule.Read.AzureADGroup and PrivilegedEligibilitySchedule.Read.AzureADGroup, which Connect-Maester does not ask for.'
             return $null
         } else {
-            Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "The Privileged Identity Management assignments of the group could not be read: $(([string]$pimError.Exception.Message -split "`n")[0])"
+            Add-MtTestResultDetail -SkippedBecause Error -SkippedError $pimError
             return $null
         }
     }
-    # Access packages that give the group, and their delivered assignments with an expiration.
+    # Visible access packages that give the group, and their delivered assignments with an expiration.
     $packaged = $null
     try {
         $packaged = @{}; $giving = 0
         # Learn documents the expansion of roles and scopes on one package read by ID: the list gives the IDs, each package is then read.
-        foreach ($ref in @(Invoke-MtGraphRequest -RelativeUri 'identityGovernance/entitlementManagement/accessPackages' -Select 'id' -DisableCache)) {
-            $p = Invoke-MtGraphRequest -RelativeUri "identityGovernance/entitlementManagement/accessPackages/$($ref.id)" -QueryParameters @{ '$expand' = 'resourceRoleScopes($expand=role,scope)' } -DisableCache
+        foreach ($ref in @(Invoke-MtGraphRequest -RelativeUri 'identityGovernance/entitlementManagement/accessPackages' -Select 'id')) {
+            $p = Invoke-MtGraphRequest -RelativeUri "identityGovernance/entitlementManagement/accessPackages/$($ref.id)" -QueryParameters @{ '$expand' = 'resourceRoleScopes($expand=role,scope)' }
             # Only a scope on this group with the Member role gives the membership; Owner does not. Learn shows the role of a group
             # as originId Member_<group ID>, with the group ID as the originId of the scope.
             if (@($p.resourceRoleScopes | Where-Object { ([string]$_.scope.originId).ToLowerInvariant() -eq $groupId -and ([string]$_.role.originId).ToLowerInvariant() -eq "member_$groupId" }).Count -eq 0) { continue }
             $giving++
-            foreach ($a in @(Invoke-MtGraphRequest -RelativeUri 'identityGovernance/entitlementManagement/assignments' -Filter "accessPackage/id eq '$($p.id)' and state eq 'delivered'" -QueryParameters @{ '$expand' = 'target' } -DisableCache)) {
+            foreach ($a in @(Invoke-MtGraphRequest -RelativeUri 'identityGovernance/entitlementManagement/assignments' -Filter "accessPackage/id eq '$($p.id)' and state eq 'delivered'" -QueryParameters @{ '$expand' = 'target' })) {
                 $exp = $a.schedule.expiration
                 if ([string]$exp.type -in 'afterDateTime', 'afterDuration' -or $exp.endDateTime) { $packaged[[string]$a.target.objectId] = [string]$p.displayName }
             }
         }
     } catch {
-        if ([string]$_ -match '(?i)\b(401|403)\b|Forbidden|Unauthorized|Authorization_RequestDenied|PermissionScopeNotGranted') {
+        if ((Get-MtNis2HttpStatus -ErrorRecord $_) -in 401, 403) {
             Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Reading the access packages of entitlement management was refused: the test needs EntitlementManagement.Read.All.'
             return $null
         }
-        Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "The access packages of entitlement management could not be read: $(([string]$_.Exception.Message -split "`n")[0])"
+        Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_
         return $null
     }
 
     $eligibleCount = if ($null -ne $eligible) { @($eligible | ForEach-Object { [string]$_.principalId } | Select-Object -Unique).Count } else { 0 }
-    if ($members.Count -eq 0 -and $eligibleCount -eq 0) {
+    if ($members.Count -eq 0 -and $eligibleCount -eq 0 -and $active.Count -eq 0) {
         Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'The group in Nis2.ServiceProviderGroupId has no member and no eligible member: there is no access to read.'
         return $null
     }
 
     $rows = @(foreach ($m in $members) {
             $id = [string]$m.id
-            $how = $null; $unread = $false
+            $name = if ($m.displayName) { [string]$m.displayName } elseif ($m.userPrincipalName) { [string]$m.userPrincipalName } else { $id }
+            if ([string]$m.'@odata.type' -ne '#microsoft.graph.user') {
+                [pscustomobject]@{ User = $name; How = [string]$m.'@odata.type'; State = 'Check: non-user or unknown type' }
+                continue
+            }
+            $how = $null; $unread = $false; $permanent = $false
             if ($null -ne $active) {
                 foreach ($i in @($active | Where-Object { [string]$_.principalId -eq $id })) {
+                    if ([string]$i.assignmentType -eq 'Assigned' -and -not $i.endDateTime) { $permanent = $true; break }
                     if ([string]$i.assignmentType -eq 'Activated') { $how = 'activated in Privileged Identity Management' }
                     elseif ($i.endDateTime -and -not $how) {
                         # Only an end date that is read and still to come limits the membership in time.
@@ -147,19 +151,28 @@
                     }
                 }
             }
-            if (-not $how -and $packaged -and $packaged.ContainsKey($id)) { $how = "access package $($packaged[$id]) with an expiration" }
-            $state = if ($how) { 'Yes' }
+            if (-not $permanent -and -not $how -and $packaged -and $packaged.ContainsKey($id)) { $how = "access package $($packaged[$id]) with an expiration" }
+            $state = if ($permanent) { $how = 'permanent assignment in Privileged Identity Management'; 'No: permanent' }
+            elseif ($how) { 'Yes' }
             elseif ($unread) { 'Check: the end date of the assignment could not be read, or has passed' }
             elseif ($id -notin $direct) { 'Check: through a nested group' }
-            else { 'No: permanent' }
-            [pscustomobject]@{ User = [string]$m.userPrincipalName; How = if ($how) { $how } else { '-' }; State = $state }
+            else { 'Check: no visible assignment or access package explains a time limit' }
+            [pscustomobject]@{ User = $name; How = if ($how) { $how } else { '-' }; State = $state }
+        })
+
+    # PIM can expose an active assignment even when the member list omits the principal.
+    $visibleIds = @($members | ForEach-Object { [string]$_.id })
+    $rows += @(foreach ($i in $active) {
+            if ($i.principalId -and [string]$i.principalId -in $visibleIds) { continue }
+            $state = if ($i.assignmentType -eq 'Activated' -or $i.endDateTime) { 'Check: activation or assignment with an end date' } else { 'No: permanent' }
+            [pscustomobject]@{ User = [string]$i.principalId; How = 'Active PIM assignment missing from the member list'; State = $state }
         })
 
     $lead = "A pass supports point 6.7.2(h) for the group in Nis2.ServiceProviderGroupId: every current member holds the membership for a set time, through Privileged Identity Management or an expiring access package. Identities and sign-ins outside this Microsoft Entra tenant, such as accounts in another identity provider or directory, are not read."
     $facts = if ($unmanaged) { 'Privileged Identity Management does not manage this group: no membership is limited in time by it, and there is no eligible member.' } else { "Eligible members: $eligibleCount." }
-    $facts += " Access packages that give the membership of the group: $giving."
+    $facts += " Visible access packages that give the membership of the group: $giving."
     $table = "| Member | How the membership is held | Result |`n| --- | --- | --- |`n"
-    foreach ($r in @($rows | Sort-Object State | Select-Object -First 50)) { $table += "| $(Get-MtSafeMarkdown -Text $r.User) | $(Get-MtSafeMarkdown -Text $r.How) | $($r.State) |`n" }
+    foreach ($r in @($rows | Sort-Object { if ($_.State -like 'No:*') { 0 } else { 1 } }, State | Select-Object -First 50)) { $table += "| $(Get-MtSafeMarkdown -Text $r.User) | $(Get-MtSafeMarkdown -Text $r.How) | $($r.State) |`n" }
     if ($rows.Count -eq 0) { $table = '' }
     if (@($rows | Where-Object { $_.State -like 'No:*' }).Count -gt 0) {
         Add-MtTestResultDetail -Result "$lead This run is not a pass.`n`nAt least one member holds the group permanently (50 at most below).`n`n$facts`n`n$table"

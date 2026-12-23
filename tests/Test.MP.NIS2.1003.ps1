@@ -47,5 +47,18 @@
     }
 
     $days = if ($InactiveDays -eq 1) { '1 day' } else { "$InactiveDays days" }
+    try {
+        $users = @(Invoke-MtGraphRequest -RelativeUri 'users' -Filter 'accountEnabled eq true' -Select 'id', 'userPrincipalName', 'displayName', 'userType', 'accountEnabled', 'createdDateTime', 'signInActivity' | Where-Object { $_ })
+    } catch {
+        if ((Get-MtNis2HttpStatus -ErrorRecord $_) -in 401, 403) {
+            Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Check User.Read.All and AuditLog.Read.All.'
+        } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
+        return $null
+    }
+    if (-not $users.Count -or @($users | Where-Object { $null -eq $_.accountEnabled }).Count) {
+        Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'No readable enabled users or missing accountEnabled state.'
+        return $null
+    }
+
     Invoke-MtNis2BuiltInCheck -Id 'DISA.V-270204' -Parameter @{ MaximumInactiveDays = $InactiveDays } -Reading "A pass supports the deactivation part of point 11.5.4 for Microsoft Entra user accounts: none has gone longer than $days without an interactive sign-in attempt, counted from its creation when it has none. An account with neither date is not flagged."
 }

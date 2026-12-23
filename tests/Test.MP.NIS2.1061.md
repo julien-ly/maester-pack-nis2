@@ -10,6 +10,8 @@ Retention policies need Microsoft 365 E3 or an equivalent licence, and reading t
 
 **What a fail means.** No enabled, enforced and distributed retention policy keeps the whole of at least one declared location for the declared period. Read the details under **What Maester found**.
 
+A rule with `ExcludedItemClasses` or a content query supplies partial evidence. An adaptive scope needs review even when the static location list is empty. The SharePoint location excludes sites linked to Microsoft 365 groups. Include `Microsoft365Groups` to check them.
+
 #### Remediation action
 
 Create or adjust a retention policy in Microsoft Purview, Data lifecycle management, that applies to the whole location with a period at least equal to the one the documentation policy sets, or correct Nis2.RetentionPeriods.

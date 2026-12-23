@@ -16,7 +16,7 @@
     #>
     [MaesterTest(
         Id = 'MP.NIS2.1005',
-        Title = 'The idle session timeout of Microsoft 365 web apps is at most the period the entity sets (11.6.2(e))',
+        Title = 'The first reported idle timeout is within the declared period (11.6.2(e))',
         Product = 'microsoft-365',
         RelatedProduct = 'entra',
         Feature = 'organization-settings',
@@ -46,5 +46,5 @@
     }
 
     $minutes = if ($IdleSessionMinutes -eq 1) { '1 minute' } else { "$IdleSessionMinutes minutes" }
-    Invoke-MtNis2BuiltInCheck -Id 'DISA.V-273867' -Parameter @{ MaximumIdleTimeoutMinutes = $IdleSessionMinutes } -Reading "A pass supports point 11.6.2(e) for Microsoft 365 web apps: users are signed out after at most $minutes of inactivity, in the cases the setting covers. The check reads the first timeout of the first activity-based timeout policy, which can be the Azure portal's own."
+    Invoke-MtNis2BuiltInCheck -Id 'DISA.V-273867' -Parameter @{ MaximumIdleTimeoutMinutes = $IdleSessionMinutes } -Reading "A pass supports point 11.6.2(e) for Microsoft 365 web apps: the first timeout read is at most $minutes. The first reported timeout may belong to the Azure portal. The check does not verify isOrganizationDefault or ApplicationId."
 }

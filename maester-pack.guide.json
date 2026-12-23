@@ -64,7 +64,7 @@
       "The pack only reads. It declares no change to the tenant.",
       "Without SharePoint Online, MP.NIS2.1002 cannot pass, as it needs both of its checks: it still fails when CISA.MS.AAD.8.1 fails.",
       "With Maester's service checks on, the default, the tests that read Exchange Online or Security & Compliance PowerShell are skipped before they run when that service is not connected.",
-      "Connect Microsoft Graph, Exchange Online and SharePoint Online to the same tenant, in a fresh PowerShell session: MP.NIS2.1015 reads the shared mailboxes in Exchange Online and their accounts in Microsoft Graph, and does not count an account that Graph does not return.",
+      "Connect Microsoft Graph, Exchange Online and SharePoint Online to the same tenant, in a fresh PowerShell session: MP.NIS2.1015 reads the shared mailboxes in Exchange Online and their accounts in Microsoft Graph, and calls for investigation if Graph does not return a corresponding account.",
       "Maester connects Active Directory only when Connect-Maester names it: without that connection, it reports MP.NIS2.1019 to 1021, 1053 and 1074 to 1076 as Not run (OptInServiceNotConnected), not as skipped. The Active Directory tests read only the domain of the domain controller they reach.",
       "Connect-Maester does not ask for five permissions: AttackSimulation.Read.All (MP.NIS2.1045, 1063), PrivilegedEligibilitySchedule.Read.AzureADGroup (1047, 1066, 1071), PrivilegedAssignmentSchedule.Read.AzureADGroup (1066), Agreement.Read.All and AgreementAcceptance.Read.All (1062). Delegated, consent them once for the app Maester signs in with, as the README shows; app-only, give them to the app."
     ]
@@ -194,7 +194,7 @@
       {
         "Name": "Nis2.MinimumTlsVersion",
         "Default": "none",
-        "Text": "Oldest TLS version your Azure services may accept, 1.2 or 1.3. MP.NIS2.1069 reads it."
+        "Text": "Required minimum TLS setting for Azure services, 1.2 or 1.3. MP.NIS2.1069 reads it."
       },
       {
         "Name": "Nis2.PrivilegedAccessReviewDays",
@@ -209,7 +209,7 @@
       {
         "Name": "Nis2.BackupStorageRedundancy",
         "Default": "none",
-        "Text": "Least storage redundancy your backup copies need, ZoneRedundant or GeoRedundant. MP.NIS2.1072 reads it."
+        "Text": "Required storage redundancy your backup copies need, ZoneRedundant or GeoRedundant. MP.NIS2.1072 reads it."
       },
       {
         "Name": "Nis2.AuthenticationStrengthByClass",
@@ -219,7 +219,7 @@
       {
         "Name": "EmergencyAccessAccounts",
         "Default": "none",
-        "Text": "Maester's own setting. CIS.M365.5.3.1, run by MP.NIS2.1001, accepts a permanent Global Administrator assignment for up to two user accounts listed here."
+        "Text": "Maester setting. MP.NIS2.1001 (CIS.M365.5.3.1) allows permanent Global Administrator assignments for up to two listed users. 1047 marks them. 1062 and 1073 accept exclusions of listed users and groups. Resolving a user principal name requires User.Read.All."
       }
     ],
     "Notes": [

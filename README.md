@@ -17,6 +17,14 @@ tests, the domain that the run reads. Where an organisation also uses other iden
 systems, and a person can hold several accounts, each of those perimeters has to be evidenced for the same points by
 other means: a passing test here says nothing about them.
 
+**Version 0.3.2.** We tested the changes with simulated responses on Maester 3.0.0 and 3.1.0-rc04.
+The delegated run on 22 December used an earlier build of this version. On 23 December, we reran 13 of the
+tests changed since then, with Microsoft Graph and Azure.
+A native result must match the requested ID.
+The pack checks each entry in a child's `Diagnostics` separately. Only the exact prefix `ERROR:` (uppercase, followed by a space)
+changes `Passed` to `Error`. A failure remains a failure and includes a warning. Check the
+service connection and roles if a required command is missing.
+
 Every test was run on 14 December 2026 against a live Microsoft 365 tenant used as a lab, delegated and app-only, and
 the Active Directory tests against a lab domain on Windows Server, read over LDAPS with a domain account without
 privilege, except `MP.NIS2.1053`, seen with a domain administrator account. App-only, the tests of Azure DevOps,
@@ -149,7 +157,7 @@ your own values in the `GlobalSettings` of `maester-config.json`:
 | `Nis2.ComputerInactiveDays` | 11.5.4 | Days without a logon after which your policy deactivates a computer account of the Active Directory domain. | `AD-DCOMP-06` as `MaximumInactiveDays` | 14 to 365 |
 | `Nis2.PatchInstallDays` | 6.6.1(a) | Days from the release of a quality update by which your policy has it installed on Windows workstations. | `ASD.ISM-1695` as `MaximumInstallDelayDays` | 1 to 365 |
 | `Nis2.AppCertificateValidityDays` | 9.2(c) | Days of validity beyond which your key management policy does not allow a certificate of an app registration. | `MT.1198` as `MaximumValidityDays` | 1 to 3650 |
-| `Nis2.EntraLogCategories` | 3.2.5 | Categories of Microsoft Entra logs that your logging policy keeps outside Microsoft Entra ID, such as AuditLogs and SignInLogs. | `CISA.MS.AAD.4.1` as `RequiredLogCategories` | List of category names; by default AuditLogs, SignInLogs, NonInteractiveUserSignInLogs, ServicePrincipalSignInLogs, ManagedIdentitySignInLogs |
+| `Nis2.EntraLogCategories` | 3.2.5 | Categories of Microsoft Entra logs that your logging policy keeps outside Microsoft Entra ID, such as AuditLogs and SignInLogs. | `MP.NIS2.1049` directly with two or more diagnostic settings, otherwise `CISA.MS.AAD.4.1` as `RequiredLogCategories` | List of category names; by default AuditLogs, SignInLogs, NonInteractiveUserSignInLogs, ServicePrincipalSignInLogs, ManagedIdentitySignInLogs |
 | `Nis2.CriticalVulnerabilityDays` | 6.10.2(c) | Days after its publication beyond which your policy counts a critical vulnerability still open on a device as not addressed. | Read by `MP.NIS2.1044` | 1 to 365 |
 | `Nis2.AttackSimulationIntervalDays` | 8.1.3 | Days within which your awareness programme runs an attack simulation. | Read by `MP.NIS2.1045` | 1 to 730 |
 | `Nis2.AccessReviewIntervalDays` | 11.2.3 | Days within which your access control policy has access rights reviewed. | Read by `MP.NIS2.1046` | 1 to 730 |
@@ -164,10 +172,10 @@ your own values in the `GlobalSettings` of `maester-config.json`:
 | `Nis2.ServiceProviderGroupId` | 6.7.2(h) | Object ID of the Microsoft Entra group whose membership gives your service providers their access. | Read by `MP.NIS2.1066` | Object ID of a group |
 | `Nis2.CriticalResourceTag` | 6.8.2(c) | Tag that marks your critical Azure resources, as Name=Value. | Read by `MP.NIS2.1067` | Tag, as Name=Value |
 | `Nis2.SubscriptionEnvironments` | 6.8.2(h) | Your Azure subscriptions, each as SubscriptionId=Production or SubscriptionId=NonProduction, NonProduction standing for development and test. | Read by `MP.NIS2.1068` | List of SubscriptionId=Production or NonProduction |
-| `Nis2.MinimumTlsVersion` | 9.2(b) | Oldest TLS version your Azure services may accept, 1.2 or 1.3. | Read by `MP.NIS2.1069` | TLS version, 1.2 or 1.3 |
+| `Nis2.MinimumTlsVersion` | 9.2(b) | Minimum TLS setting your Azure services require, 1.2 or 1.3. | Read by `MP.NIS2.1069` | TLS version, 1.2 or 1.3 |
 | `Nis2.PrivilegedAccessReviewDays` | 11.3.3 | Days within which your access control policy has the access rights of privileged accounts reviewed. | Read by `MP.NIS2.1070` | 1 to 730 |
 | `Nis2.IncompatibleRoles` | 1.2.5 | Pairs of Microsoft Entra roles that your segregation of duties keeps apart, each as RoleTemplateId\|RoleTemplateId. | Read by `MP.NIS2.1071` | List of RoleTemplateId\|RoleTemplateId pairs |
-| `Nis2.BackupStorageRedundancy` | 4.2.2(c) | Least storage redundancy your backup copies need, ZoneRedundant or GeoRedundant. | Read by `MP.NIS2.1072` | Redundancy, ZoneRedundant or GeoRedundant |
+| `Nis2.BackupStorageRedundancy` | 4.2.2(c) | Required storage redundancy your backup copies need, ZoneRedundant or GeoRedundant. | Read by `MP.NIS2.1072` | Redundancy, ZoneRedundant or GeoRedundant |
 | `Nis2.AuthenticationStrengthByClass` | 11.6.2(a), 11.7.2 | For each class of assets, TargetId=AuthenticationStrengthId: the application ID or group object ID that stands for the class, and the authentication strength it needs. | Read by `MP.NIS2.1073` | List of TargetId=AuthenticationStrengthId |
 
 The Regulation sets none of these values, so the pack has no defaults, except for `Nis2.EntraLogCategories`: a test that
@@ -184,7 +192,7 @@ configuration replaces them.
 Entra user accounts. It starts at 14 days because Microsoft documents that `lastLogonTimestamp` is updated only when its
 value is 9 to 14 days older than the logon: below that, computers in use would be listed.
 
-`MP.NIS2.1001` also depends on Maester's own `EmergencyAccessAccounts` setting: see
+`MP.NIS2.1001`, `1047`, `1062` and `1073` also use Maester's `EmergencyAccessAccounts` setting. See
 [Emergency access accounts](https://maester.dev/docs/configuration/emergency-access-accounts).
 
 ## How the pack works
@@ -217,8 +225,8 @@ value is 9 to 14 days older than the logon: below that, computers in use would b
   a check asks for investigation, so does the test; otherwise it passes. The result text, the skip reason or the error
   message gives the result of each check. The result text opens with what a pass supports and one sentence on what the
   run does not read, such as identities outside the Microsoft Entra tenant, devices that Microsoft Intune does not
-  manage or, for the Active Directory tests, anything outside the domain. Twenty tests, `MP.NIS2.1044` to `MP.NIS2.1048`
-  and `MP.NIS2.1059` to `MP.NIS2.1073`, run no built-in check: no check of Maester 3.0.0 reads what they read, so they
+  manage or, for the Active Directory tests, anything outside the domain except for the forest inventory in 1053. Twenty tests, `MP.NIS2.1044` to `MP.NIS2.1048`
+  and `MP.NIS2.1059` to `MP.NIS2.1073`, run no built-in check: no Maester 3.0.0 check evaluates the same condition, so they
   read the tenant themselves through the functions that Maester exports, and their result text opens the same way.
 - Each test takes the attributes of the checks it runs (product, severity, MITRE techniques, services, licences, preview
   status) and names only its points in `Control`; a test whose checks need different licences declares none, as the
@@ -247,8 +255,10 @@ the mapping is updated. Missing or inconsistent metadata cannot establish a pass
 reporting setting alone cannot establish that Outlook reporting is set up. A local check has the same weight as a
 built-in check when the pack combines results.
 
-On Maester 3.0.0, 1049 can pass if two diagnostic settings both disable a required log category. In 1028, an update
-ring assigned only by exclusion can count as assigned. Check those cases separately when interpreting a pass.
+On Maester 3.0.0, test 1028 checks for an inclusion within the update deadline before accepting a pass.
+Test 1049 checks each category itself when there are two or more diagnostic settings, on both versions.
+A source checkout of Maester `main` can report version 3.0.0 even with newer code. In that case, 1052
+skips the vault check and 1028 still verifies ring assignments separately.
 
 ## Mapped checks
 
@@ -288,6 +298,8 @@ Runs [`DISA.V-270204`](https://maester.dev/docs/tests/DISA.V-270204), a preview 
 days without an interactive sign-in attempt, or has never signed in and was created longer ago. Emergency access
 accounts are not left out.
 
+The test is skipped if the query for enabled users returns no accounts or a user has no `accountEnabled` state.
+
 **What a pass supports.** At the time of the run, no account left unused longer than the entity's period is still
 enabled. Not when an account stopped being needed or how soon it was deactivated, nor the review, nor whether an account
 still in use is still needed. The check reads the last interactive sign-in attempt, which a failed attempt also updates,
@@ -319,17 +331,21 @@ their inactive sessions end after that period, in the cases the setting covers. 
 systems. The timeout read can be the Azure portal's own (see the test page). Identities and sign-ins outside this
 Microsoft Entra tenant, such as accounts in another identity provider or directory, are not read.
 
+The first timeout alone cannot establish that the policy is enabled or applies to Microsoft 365 web apps.
+
 ### MP.NIS2.1006 · 11.7.1 · partial
 
 Runs [`CIS.M365.5.2.2.2`](https://maester.dev/docs/tests/CIS.M365.5.2.2.2).
 
 **What the check evaluates.** An enabled Conditional Access policy requires multifactor authentication, or an
-authentication strength, for all users and all cloud apps, with no condition that narrows it.
+authentication strength, for all users and all cloud apps, allowing the Microsoft Rights Management Services exception.
 
 **What a pass supports.** Sign-ins to Microsoft Entra cloud apps require multifactor authentication, or an
 authentication strength. Not evaluated: the users, groups and guest or external user types that a policy excludes, an
 application filter, and the methods a custom authentication strength allows. Identities and sign-ins outside this
 Microsoft Entra tenant, such as accounts in another identity provider or directory, are not read.
+
+Microsoft Rights Management Services may be excluded by the policy.
 
 ### MP.NIS2.1007 · 11.2.2(a) · partial
 
@@ -438,6 +454,8 @@ Runs [`MT.1008`](https://maester.dev/docs/tests/MT.1008).
 controls, for all users or for 14 administrative directory roles, and targets the Windows Azure Service Management
 API, the Microsoft Admin Portals or all cloud apps.
 
+The pack first reads the Conditional Access policies. A refusal skips the test. Other errors stop the check.
+
 **What a pass supports.** The authentication part of the point, for these administration systems; not encryption. Not
 evaluated: the exclusions and conditions of the policy, and how its grant controls combine. Identities and sign-ins
 outside this Microsoft Entra tenant, such as accounts in another identity provider or directory, are not read.
@@ -447,8 +465,10 @@ outside this Microsoft Entra tenant, such as accounts in another identity provid
 Runs [`CIS.M365.1.2.2`](https://maester.dev/docs/tests/CIS.M365.1.2.2), through Exchange Online and Microsoft Graph.
 
 **What the check evaluates.** No shared mailbox account that Microsoft Graph returns is enabled. Skipped when the
-tenant has no shared mailbox. An account that Graph does not return is not counted: connect Exchange Online and
-Microsoft Graph to the same tenant.
+tenant has no shared mailbox. The pack asks for investigation when a mailbox has no matching account or
+`accountEnabled` is missing or not a Boolean. Connect Exchange Online and Microsoft Graph to the same tenant.
+
+An unavailable `Get-EXOMailbox` skips the test. Check the Exchange connection and roles.
 
 **What a pass supports.** Shared mailboxes do not serve as accounts that several people sign in to. Not other shared
 accounts, nor the approval process, documentation and risk assessment that the point asks for. Identities and sign-ins
@@ -504,10 +524,10 @@ Runs [`AD-KRBTGT-01`](https://maester.dev/docs/tests/AD-KRBTGT-01), through Acti
 **What the check evaluates.** The password of the krbtgt account of the domain was set no longer ago than
 `Nis2.KrbtgtRotationDays` days (`pwdLastSet`).
 
-**What a pass supports.** The predefined intervals part of the point, for one credential of the domain. Not a change
-upon suspicion of compromise, nor the credentials of users, nor that the password was reset twice, as the procedure of
-Microsoft asks. Only this Active Directory domain is read: other domains and forests, Microsoft Entra ID and other
-directories are not.
+**What a pass supports.** A pass supports the rotation interval in point 11.6.2(c) for the domain krbtgt password.
+Its recorded age is within the declared interval. An absent change date also causes failure. AD-KRBTGT-01 compares
+the recorded age to Nis2.KrbtgtRotationDays. The use of local time for the current date and UTC for the last change
+can affect the verdict close to the threshold.
 
 **Interpretation.** The point names authentication credentials; the check reads the password from which the Key
 Distribution Center of the domain derives the key of Kerberos tickets. Reading it as an authentication credential of the
@@ -525,12 +545,16 @@ fine-grained password policies, which have their own setting, nor the option of 
 allocation, nor the advice to personnel. Only this Active Directory domain is read: other domains and forests, Microsoft
 Entra ID and other directories are not.
 
+The pack must read the domain object before AD-PWDPOL-05 can support a pass.
+
 ### MP.NIS2.1021 · 11.5.4 · partial
 
 Runs [`AD-DCOMP-06`](https://maester.dev/docs/tests/AD-DCOMP-06), through Active Directory.
 
 **What the check evaluates.** No enabled computer account has gone longer than `Nis2.ComputerInactiveDays` days without
 a logon (`lastLogonTimestamp`), or has never logged on; otherwise it asks for investigation, never fails.
+
+The test skips an empty inventory or a computer without an `Enabled` state.
 
 **What a pass supports.** At the time of the run, no computer account left unused longer than the entity's period is
 still enabled. Not the review, nor whether a computer still in use is still needed. An enabled computer that has never
@@ -555,19 +579,31 @@ the points ask for is ours.
 
 ### MP.NIS2.1023 · 3.2.2 · partial, interpretation
 
-Runs `ORCA.242` and `CISA.MS.EXO.16.1`. When the latter is absent, the pack checks notifications itself.
+Both checks must pass.
 
-**What the checks evaluate.** The expected number of matching alert policy rows with `NotificationEnabled` is six,
-or seven with Microsoft Defender for Office 365 Plan 2. A duplicate can mask a missing policy. `ORCA.242` checks
-the protection alerts that start automated investigation and response.
+- The pack reads `Get-MtExo -Request ProtectionAlert` on every version. It requires six distinct expected
+`ExchangeObjectId` values with `Disabled` false and `NotificationEnabled` true. The seventh policy, for
+potentially malicious URL clicks, is required when Maester reports Plan 2. Duplicate rows cannot replace a
+missing policy. With Maester 3.0, a missing `Get-AtpPolicyForO365` prevents a pass.
+- [ORCA.242](https://maester.dev/docs/tests/ORCA.242) checks the system alerts returned for automated
+investigation and response. It checks whether those alerts are enabled and ignores alerts that were not
+returned.
 
-**What a pass supports.** Part of the monitoring of email threats is automated: these alert policies are set to notify,
-and the alerts that start automated investigation are on. The check reads the notification setting, not that alerts are
-raised or delivered, nor who receives them, nor how false positives are kept down, nor other workloads. Systems and
-services outside this Microsoft 365 tenant are not read.
+A failed check takes precedence over an error, and an error takes precedence over a skipped check such as an
+access denial. This test and `ORCA.242` declare `ATP_ENTERPRISE`. In Maester builds with fix #2951, `ORCA.242`
+also skips when the Exchange Online session lacks `Get-AtpPolicyForO365`. Automated investigation and response
+requires Plan 2. A pass does not establish that the tenant has that plan.
 
-**Interpretation.** Point 3.2.2 asks that monitoring be automated. The checks read that alert policies send
-notifications and that automated investigation is on: reading these settings as automated monitoring is ours.
+**What a pass supports.** The alert policies are set to notify and the automated investigation alerts evaluated
+by ORCA are enabled. The checks do not confirm alert delivery, recipients, investigations, false-positive
+handling or monitoring of other workloads. This is technical evidence for 3.2.2 within this Microsoft 365
+tenant.
+
+**Interpretation.** Point 3.2.2 asks for automated monitoring. We treat notification settings and enabled
+triggers as evidence of how the organisation configures part of that monitoring.
+
+**What a fail means.** The notification count differs from the expected count or ORCA found a disabled alert.
+Read the results under **What Maester found**.
 
 ### MP.NIS2.1024 · 3.2.3(c) · partial, interpretation
 
@@ -601,6 +637,8 @@ highly privileged role send the notifications of eligible and active assignments
 reads its notification settings through a request that Microsoft does not document and passes when at least one
 recipient is set for high-risk users.
 
+An empty list of CISA highly privileged roles skips the test.
+
 **What a pass supports.** Alarms are set for two kinds of events, changes to highly privileged roles and high-risk
 users, with recipients set in the tenant. The checks read the settings, not that a notification is delivered; not alarm
 thresholds over the logs, nor the review of the logs, nor the response to an alarm. Identities and sign-ins outside this
@@ -615,14 +653,13 @@ Runs [`ORCA.120.1`](https://maester.dev/docs/tests/ORCA.120.1),
 [`ORCA.120.2`](https://maester.dev/docs/tests/ORCA.120.2), [`ORCA.120.3`](https://maester.dev/docs/tests/ORCA.120.3) and
 [`CIS.M365.2.4.4`](https://maester.dev/docs/tests/CIS.M365.2.4.4), through Exchange Online; all must pass.
 
-**What the checks evaluate.** `ORCA.120.1`, `ORCA.120.2` and `ORCA.120.3` pass when zero-hour auto purge is on for
-phishing, malware and spam. `CIS.M365.2.4.4` passes when it is on for Microsoft Teams; it only checks that it is on.
+**What the checks evaluate.** `ORCA.120.1`, `ORCA.120.2` and `ORCA.120.3` check zero-hour auto purge for phishing,
+malware and spam. `CIS.M365.2.4.4` checks `ZapEnabled` in every Teams protection policy returned. An empty list passes
+this check in Maester 3.0.0 and fails it in Maester 3.1.0-rc04. The latter also reports exclusions for review without
+changing the verdict.
 
-**What a pass supports.** Microsoft acts on delivered messages that it later finds malicious: it moves them to Junk
-Email or to quarantine, or leaves them, according to the actions set in the anti-spam, anti-phishing and anti-malware
-policies, and quarantines internal Teams messages found to be malware or high confidence phishing. Not a guaranteed
-removal, nor containment for other incidents, nor eradication or recovery, nor the response procedures. Systems and
-services outside this Microsoft 365 tenant are not read.
+**What a pass supports.** Zero-hour auto purge is on in the returned policies. In Maester 3.0.0, check that Teams
+actually returned a policy. `SpamAction` and `PhishSpamAction` can prevent action after delivery.
 
 **Interpretation.** Point 3.5.2 describes the stages of the response procedures. The checks read a setting that contains
 threats after delivery: reading that setting in place of the containment stage of the procedures is ours.
@@ -632,7 +669,7 @@ threats after delivery: reading that setting in place of the containment stage o
 Runs [`CIS.M365.4.1`](https://maester.dev/docs/tests/CIS.M365.4.1), through Microsoft Graph.
 
 **What the check evaluates.** Microsoft Intune marks a device with no compliance policy assigned as not compliant
-(`secureByDefault`).
+(`secureByDefault`). Only the Intune setting that this connection can read is evaluated.
 
 **What a pass supports.** A device with no compliance policy assigned is marked not compliant, so Conditional Access
 policies that require a compliant device deny it. The existence and assignment of compliance policies, their content and
@@ -649,13 +686,15 @@ Runs [`ASD.ISM-1695`](https://maester.dev/docs/tests/ASD.ISM-1695), through Micr
 
 **What the check evaluates.** At least one assigned Windows update ring of Microsoft Intune does not pause quality
 updates, sets a deadline for them, and its deferral, deadline and grace period add up to no more than
-`Nis2.PatchInstallDays` days. In Maester 3.0.0, `ASD.ISM-1695` counts as assigned a ring whose only assignment is an
-exclusion; pull request [#2603](https://github.com/maester365/maester/pull/2603) corrects it, and this test does not.
+`Nis2.PatchInstallDays` days. In Maester 3.0.0, `ASD.ISM-1695` can count a ring assigned only by exclusion.
+If the check passes, the pack asks for investigation only when no unpaused ring with an inclusion and a
+deadline meets the total time limit. Maester 3.1.0-rc04 requires an inclusion itself. The test only covers
+rings that this connection can read.
 
 **What a pass supports.** Windows workstations in that ring are set to install quality updates, security patches
 included, within the entity's period. Not that devices installed them: the check reads the configuration of the ring,
 not an installation history. Nor the other rings, nor devices updated by Windows Autopatch or another tool, nor other
-operating systems and software. A ring assigned only through an exclusion is counted as assigned in Maester 3.0.0.
+operating systems and software. An assignment to an empty group still counts as an inclusion.
 Devices that Microsoft Intune does not manage, and systems outside this Microsoft 365 tenant, are not read.
 
 **Interpretation.** The point asks that patches be applied within a reasonable time. The check reads the deferral,
@@ -703,20 +742,22 @@ Runs [`CIS.M365.5.2.2.9`](https://maester.dev/docs/tests/CIS.M365.5.2.2.9),
 [`CIS.M365.5.1.4.1`](https://maester.dev/docs/tests/CIS.M365.5.1.4.1) and
 [`CIS.M365.5.2.2.10`](https://maester.dev/docs/tests/CIS.M365.5.2.2.10), through Microsoft Graph; all must pass.
 
-**What the checks evaluate.** `CIS.M365.5.2.2.9` passes when an enabled Conditional Access policy requires a compliant
-device, or optionally a hybrid joined one, for all users in all cloud apps; `CIS.M365.5.2.2.10`, when one requires it to
-register security information. `CIS.M365.5.1.4.1` passes when only selected users or groups, or no one, can join devices
-to Microsoft Entra ID.
+**What the checks evaluate.** `CIS.M365.5.2.2.9` and `CIS.M365.5.2.2.10` look for enabled Conditional Access
+policies with the built-in compliant device control, optionally with hybrid join, for all users across cloud apps
+and for registering security information. `CIS.M365.5.1.4.1` checks that only selected users or groups, or no one,
+can join devices.
 
-**What a pass supports.** The policies require a compliant or hybrid joined device for access to Microsoft cloud apps
-and to register security information, and only the users the entity selects can join devices. The Conditional Access
-checks do not judge user or group exclusions. In CIS v8, 5.2.2.9 asks for investigation when every otherwise
-suitable policy excludes applications. This change does not apply to 5.2.2.10. Access to the entity's network
-and identities and sign-ins outside this Microsoft Entra tenant are not read.
+**What a pass supports.** Device join is restricted and the access and registration policies list device compliance,
+optionally with hybrid join, under OR. The CIS v7 verdict does not cover authentication strengths, terms of use,
+custom grants or application exclusions. CIS.M365.5.2.2.9 and CIS.M365.5.2.2.10 require OR even for a single
+built-in grant. AND fails with compliantDevice alone. Hybrid join alone also fails. An alternative outside
+builtInControls can permit access. User and group exclusions do not affect the verdict. For CIS v8, 5.2.2.9 asks for
+investigation if every otherwise qualifying policy excludes applications by ID or by an exclusion filter. The checks
+do not test network access.
 
-**Interpretation.** The point asks that access come only from devices the entity authorises. The checks read Conditional
-Access policies and the device join setting: reading what the policies require in place of the authorisation of devices
-is ours.
+**Interpretation.** The point asks that access come only from devices the entity authorises. The checks read
+Conditional Access policies and the device join setting: reading the selected controls in place of the authorisation
+of devices is ours.
 
 ### MP.NIS2.1032 · 6.7.2(k) · partial, interpretation
 
@@ -737,20 +778,35 @@ are outside this test.
 **Interpretation.** The point asks for an implementation plan and for measures to accelerate deployment; the checks read
 what is deployed. Reading the state of deployment as evidence for the plan is ours.
 
+A failed DNS lookup can look like a missing record, particularly on a DKIM timeout. Check the resolver. A server
+failure outside Windows can also produce an empty answer. Maester 3.1 has a fallback for some DMARC lookups.
+
 ### MP.NIS2.1033 · 6.9.1 · partial
 
-Runs `CIS.M365.2.1.2` and `CIS.M365.2.1.5` and checks malware quarantine in the pack. All three must pass.
+Both built-in checks and the pack’s quarantine check must pass.
 
-**What the checks evaluate.** `CIS.M365.2.1.2` passes when the common attachment types filter of the default
-anti-malware policy is on and covers the file types of the CIS list. Every enabled anti-malware policy must use
-`AdminOnlyAccessPolicy`. With no enabled policy the quarantine check is skipped. `CIS.M365.2.1.5` checks Safe
-Attachments for SharePoint, OneDrive and Microsoft Teams, Safe Documents and the setting that prevents users
-from opening a flagged file.
+- [CIS.M365.2.1.2](https://maester.dev/docs/tests/CIS.M365.2.1.2) passes when the common attachment types filter
+of the default anti-malware policy is on and covers the file types of the CIS list.
+- The pack uses `Get-MtExoThreatPolicyMalware` on all Maester versions. Every enabled anti-malware policy must
+set `QuarantineTag` to `AdminOnlyAccessPolicy`. Default and preset policies use `IsEnabled`. Other policies
+count only with an enabled rule linked by `MalwareFilterPolicy`. With no enabled policy the pack skips this
+check. The required tag also limits release requests. Users cannot release malware themselves.
+- [CIS.M365.2.1.5](https://maester.dev/docs/tests/CIS.M365.2.1.5) passes when Safe Attachments for SharePoint,
+OneDrive and Microsoft Teams is on (`EnableATPForSPOTeamsODB`), Safe Documents is on (`EnableSafeDocs`) and
+users cannot open a file that Safe Documents flags (`AllowSafeDocsOpen` false).
 
-**What a pass supports.** Email and the files of SharePoint, OneDrive and Teams are protected against malicious
-software: risky attachment types are filtered, only administrators release quarantined malware, and Safe Attachments and
-Safe Documents are on. For the attachment filter, only the default anti-malware policy is read. Devices are read by
-`MP.NIS2.1035`. Systems and services outside this Microsoft 365 tenant are not read.
+A failed check takes precedence over an error, and an error takes precedence over a skipped check such as an
+access denial. With known licences, `CIS.M365.2.1.5` requires `ATP_ENTERPRISE` in Maester 3.0.0 and `SAFEDOCS`
+in builds with fix #2839. A missing prerequisite skips that check. If licence information is unavailable,
+Maester attempts the check.
+
+**What a pass supports.** The default anti-malware policy filters risky attachments, the enabled malware
+policies use AdminOnlyAccessPolicy for quarantine, and Safe Attachments and Safe Documents are on for
+the workloads covered. Only the default policy is checked for attachment types. Devices are covered by
+`MP.NIS2.1035`. This is technical evidence for 6.9.1 within this Microsoft 365 tenant.
+
+**What a fail means.** At least one of these protections is missing. Read the results of the checks under **What
+Maester found**.
 
 ### MP.NIS2.1034 · 6.9.1 · partial
 
@@ -769,33 +825,35 @@ Runs [`MT.1153`](https://maester.dev/docs/tests/MT.1153), [`MT.1150`](https://ma
 Microsoft Graph; all must pass.
 
 **What the checks evaluate.** `MT.1153`, `MT.1150` and `MT.1165` read the Microsoft Defender Antivirus policies of
-Intune and pass when real-time monitoring, cloud protection and network protection are on, network protection in block
-or in audit mode, under the `DefenderEndpointComplianceLogic` and `DefenderEndpointPolicyFiltering` settings of Maester,
-by default the effective policy among the assigned ones. `MT.1178` passes when every rule of the attack surface
-reduction Standard Protection baseline of Microsoft is set to block or audit, the rules spread across profiles counted
-together.
+Intune and pass when real-time monitoring, cloud protection and network protection are on, network protection in
+block or in audit mode, under the `DefenderEndpointComplianceLogic` and `DefenderEndpointPolicyFiltering` settings
+of Maester, by default the effective policy among the assigned ones. `MT.1178` passes when every rule of the attack
+surface reduction Standard Protection baseline of Microsoft is set to block or audit, the rules spread across
+profiles counted together.
 
-**What a pass supports.** Windows devices managed by Intune are set to detect or prevent malicious software. A rule, or
-network protection, in audit mode detects and does not block. The checks read the policies, not that devices apply them;
-not detection and response software other than Microsoft Defender. Signature updates are not read: `MT.1163` fixes an
-interval of one to four hours, which the Regulation does not set. Devices that Microsoft Intune does not manage, and
-systems outside this Microsoft 365 tenant, are not read.
+**What a pass supports.** A pass supports point 6.9.2 for the Intune policies that this connection can read. The
+policies configure Defender real-time and cloud protection. Network protection and the Standard Protection attack
+surface reduction rules use block or audit mode. Profiles can count without an assignment. MT.1153, MT.1150 and
+MT.1165 combine assigned profiles by default. DefenderEndpointPolicyFiltering set to All includes unassigned
+profiles. MT.1178 combines rules across all matching profiles, assigned or not. Audit mode records events without
+blocking. The checks do not establish coverage of the same device, deployment or signature updates. A missing device
+count can also result from a failed read.
 
-**Interpretation.** Point 6.9.2 asks for measures that detect or prevent the use of malicious software. The checks read
-the antivirus and attack surface reduction settings that Intune assigns: reading these settings as the measures in place
-is ours.
+**Interpretation.** Point 6.9.2 asks for measures that detect or prevent the use of malicious software. The checks
+read the antivirus and attack surface reduction settings in Intune policies: reading these settings as the measures
+in place is ours.
 
 ### MP.NIS2.1037 · 9.2(a) · partial, interpretation
 
 Runs [`MT.1123`](https://maester.dev/docs/tests/MT.1123), through Microsoft Graph.
 
-**What the check evaluates.** An Intune policy for Windows, an Endpoint Security disk encryption profile or a settings
-catalog policy, sets BitLocker to encrypt the full disk rather than the used space only. The check reads the configured
-encryption mode: not the assignment of the policy, nor the state of the devices.
+**What the check evaluates.** `MT.1123` reads the BitLocker encryption type selected for the Windows operating
+system drive in Intune.
 
-**What a pass supports.** A cryptographic measure for data at rest on Windows devices managed by Intune is configured.
-Not that devices are encrypted, nor other platforms, nor data in transit. Devices that Microsoft Intune does not manage,
-and systems outside this Microsoft 365 tenant, are not read.
+**What a pass supports.** At least one Intune policy that this connection can read, assigned or not, selects full
+disk encryption as the BitLocker type for the operating system drive. Whether encryption is required does not affect
+the verdict. MT.1123 displays RequireDeviceEncryption separately. It does not check the actual drive state or
+startup authentication.
 
 **Interpretation.** Point 9.2 says what the cryptography policy establishes. The check reads a configured measure of the
 type that 9.2(a) names, for data at rest: reading that configuration in place of the policy is ours.
@@ -854,85 +912,81 @@ Runs [`CIS.M365.3.2.1`](https://maester.dev/docs/tests/CIS.M365.3.2.1) and
 [`CIS.M365.3.2.2`](https://maester.dev/docs/tests/CIS.M365.3.2.2), through Security & Compliance PowerShell; both must
 pass.
 
-**What the checks evaluate.** `CIS.M365.3.2.1` passes when at least one data loss prevention policy that is not a
-Copilot policy is in enforcement mode; `CIS.M365.3.2.2`, when at least one of them covers Microsoft Teams for all
-accounts, with no exception and no administrative unit scope, and is in enforcement mode. The checks read the existence
-and mode of the policies, not their rules, their recipients nor their effect.
+**What the checks evaluate.** Both checks require an enabled data loss prevention policy. `CIS.M365.3.2.2` looks
+for Teams coverage for all accounts without administrative unit scope.
 
-**What a pass supports.** Rules apply to the sharing of sensitive information in Microsoft 365, Teams included. Not what
-the policies protect, nor transfers outside Microsoft 365. Systems and services outside this Microsoft 365 tenant are
-not read.
+- Maester 3.0.0 excludes Copilot policies and does not read rules. A policy with a Teams exception cannot satisfy
+  `CIS.M365.3.2.2`.
+- In Maester 3.1.0-rc04, `CIS.M365.3.2.1` requires an Exchange, SharePoint, OneDrive or Teams location.
+  `CIS.M365.3.2.2` requires an enabled rule in the Teams policy. If the only policies meeting these conditions have
+  Teams exceptions, the check returns `Investigate`. A qualifying policy without exceptions takes precedence.
 
-**Interpretation.** The point asks the asset handling policy to provide that transfers take place securely, according to
-the type of asset. The checks show that rules on the sharing of sensitive information are on: reading them as evidence
-for 12.2.2(c) is ours.
+**What a pass supports.** Data loss prevention policies are on, including for Teams. Neither version verifies
+whether a transfer is blocked.
+
+**Interpretation.** Point 12.2.2(c) calls for secure transfers according to the type of asset. We treat these
+policy settings as partial evidence for transfers within Microsoft 365.
 
 ### MP.NIS2.1043 · 12.4.1 · partial, interpretation
 
 Runs [`MT.1053`](https://maester.dev/docs/tests/MT.1053), through Microsoft Graph.
 
-**What the check evaluates.** A device clean-up rule is set in Intune: devices that have not checked in for the number
-of days it sets are hidden from the device list (`deviceInactivityBeforeRetirementInDays` is above zero). The check
-accepts any number of days.
+**What the check evaluates.** A device clean-up rule is set in Intune: devices that have not checked in for the
+number of days it sets are hidden from the device list (`deviceInactivityBeforeRetirementInDays` is above zero). The
+check accepts any number of days.
 
-**What a pass supports.** The device list of Intune hides devices that no longer check in, which keeps it up to date.
-Not the completeness of the inventory, nor assets that Intune does not manage. Devices that Microsoft Intune does not
-manage, and systems outside this Microsoft 365 tenant, are not read.
+**What a pass supports.** At least one Intune cleanup rule that this connection can read sets an inactivity period.
+A rule for a single platform can suffice. MT.1053 does not check that every platform has a rule or that cleanup
+covers the entire inventory.
 
-**Interpretation.** The point asks for a complete, accurate and up-to-date inventory of assets. The check shows one rule
-that keeps one inventory up to date: reading it as evidence for 12.4.1 is ours.
+**Interpretation.** The point asks for a complete, accurate and up-to-date inventory of assets. The check shows one
+rule that keeps one inventory up to date: reading it as evidence for 12.4.1 is ours.
 
 ### MP.NIS2.1049 · 3.2.5 · partial, interpretation
 
-Runs [`CISA.MS.AAD.4.1`](https://maester.dev/docs/tests/CISA.MS.AAD.4.1), through Azure Resource Manager.
+Reads the tenant's available categories and Microsoft Entra diagnostic settings through Azure Resource Manager.
 
-**What the check evaluates.** The test reads the categories that the tenant offers
-(`microsoft.aadiam/diagnosticSettingsCategories`) and is skipped, with the category named, when one declared in
-`Nis2.EntraLogCategories` is not among them, since `CISA.MS.AAD.4.1` would ignore it. Otherwise it passes the declared
-categories, or by default `AuditLogs`, `SignInLogs`, `NonInteractiveUserSignInLogs`, `ServicePrincipalSignInLogs` and
-`ManagedIdentitySignInLogs`, to `CISA.MS.AAD.4.1`, which reads the diagnostic settings of Microsoft Entra ID
-(`microsoft.aadiam/diagnosticSettings`) and passes when every declared category is enabled in at least one of them. With
-two or more diagnostic settings, Maester 3.0.0 counts a category as enabled when it is listed as disabled in each of
-them; this test does not correct that.
+**What the test evaluates.** Each category in `Nis2.EntraLogCategories` must be enabled in at least one setting.
+The defaults are `AuditLogs`, `SignInLogs`, `NonInteractiveUserSignInLogs`, `ServicePrincipalSignInLogs` and
+`ManagedIdentitySignInLogs`. The test skips an empty category list or a requested category the tenant does
+not offer. With zero or one setting it runs [CISA.MS.AAD.4.1](https://maester.dev/docs/tests/CISA.MS.AAD.4.1).
+With two or more it reads the enabled flags itself on both versions. Maester 3.0.0 can count a category
+disabled in every setting as enabled. An HTTP 401 or 403 during the pack's reads skips the test. Other
+request failures end it in error. Only settings this connection can read are evaluated.
 
-**What a pass supports.** The Microsoft Entra logs that the entity names leave Microsoft Entra ID for a Log Analytics
-workspace, a storage account or an event hub, where they can be kept longer and apart from the tenant. The destination,
+**What a pass supports.** The diagnostic settings cover the specified Microsoft Entra log categories. The destination,
 how long it keeps the logs and who can change them are not read. Logs of services other than Microsoft Entra ID, and
 what the destination does with the logs it receives, are not read.
 
-**Interpretation.** Point 3.2.5 asks that logs be kept, backed up and protected. The check reads that they are sent
-elsewhere: reading the export as evidence that they are kept and backed up is ours.
+**Interpretation.** Point 3.2.5 asks that logs be kept, backed up and protected. The check reads their export settings: reading the export as evidence that they are kept and backed up is ours.
 
 ### MP.NIS2.1050 · 3.2.5 · partial, interpretation
 
 Runs [`MT.1100`](https://maester.dev/docs/tests/MT.1100), through Azure Resource Manager.
 
-**What the check evaluates.** `MT.1100` reads the diagnostic settings of Microsoft Intune
-(`microsoft.intune/diagnosticSettings`) and passes when at least one of them sends the `AuditLogs` category to a Log
-Analytics workspace, a storage account or an event hub.
+**What the check evaluates.** `MT.1100` looks for an enabled `AuditLogs` category in Microsoft Intune diagnostic
+settings.
 
-**What a pass supports.** The audit logs of Microsoft Intune, which record changes to its configuration, leave the
-service for a destination where they can be kept longer and apart from it. The other Intune log categories, the
-destination, how long it keeps the logs and who can change them are not read. Logs of services other than Microsoft
-Intune, and what the destination does with the logs it receives, are not read.
+**What a pass supports.** At least one Intune diagnostic setting that this connection can read enables AuditLogs.
+The destination type does not affect the verdict. MT.1100 labels Log Analytics, storage accounts and event hubs.
+Another destination may appear as Unknown. A category group alone does not count as an explicit AuditLogs entry.
+Actual receipt is outside this check.
 
-**Interpretation.** Point 3.2.5 asks that logs be kept, backed up and protected. The check reads that they are sent
-elsewhere: reading the export as evidence that they are kept and backed up is ours.
+**Interpretation.** Point 3.2.5 asks that logs be kept, backed up and protected. The check reads their export settings: reading the export as evidence that they are kept and backed up is ours.
 
 ### MP.NIS2.1051 · 3.3.1 · partial
 
 Runs [`CIS.M365.8.6.1`](https://maester.dev/docs/tests/CIS.M365.8.6.1), through Microsoft Teams and Exchange Online.
 
-**What the check evaluates.** `CIS.M365.8.6.1` passes when the global messaging policy of Microsoft Teams, and only that
-one, lets users report security concerns (`AllowSecurityEndUserReporting`), and the report submission policy sends
-reported junk, not junk and phishing messages to an address of the organisation and sends reported Teams messages to
-that address rather than to Microsoft: it fails when `ReportChatMessageEnabled` is true or
-`ReportChatMessageToCustomizedAddressEnabled` is false. Messaging policies of Microsoft Teams other than the global one
-are not read.
+**What the check evaluates.** For CIS v7, `CIS.M365.8.6.1` reads the Teams Global messaging policy and the report
+submission policy. Sending Teams reports to Microsoft fails the check in both versions. Maester 3.0.0 checks that
+addresses are set for junk, legitimate mail and phishing reports without comparing them or reading the Teams address.
+Maester 3.1.0-rc04 requires the same mailbox for all four report types. It also fails if Outlook reports go to
+Microsoft (`EnableReportToMicrosoft`).
 
-**What a pass supports.** Employees have a simple way to report suspicious messages, from Outlook and Microsoft Teams,
-and the reports reach the organisation. Suspicious events that are not messages are not read. Reports by suppliers and
-customers, and channels other than Outlook and Microsoft Teams, are not read.
+**What a pass supports.** The policy enables custom destinations for reports by employees in Outlook and Teams.
+Neither version checks the routing rule or delivery. A disabled rule can prevent delivery. A different CIS version
+requires a new mapping.
 
 ### MP.NIS2.1052 · 4.2.2(d) · partial, interpretation
 
@@ -950,23 +1004,37 @@ them; a vault whose configuration cannot be read is not counted as protected.
 kept for a retention period and can be recovered. Who can reach the copies, immutability, multi-user authorisation and
 backups outside Azure Backup are not read. Azure subscriptions that the signed-in identity cannot read, and systems
 outside this Microsoft environment, are not read.
+The result covers only the Azure resources this connection can read. With Reader on one resource group, even a
+visible subscription can return only part of its inventory. Azure Resource Graph errors 401 and 403 skip the test.
+Other errors, including throttling and timeouts, end it in Error.
 
 **Interpretation.** Point 4.2.2(d) asks for access controls to backup copies. Soft delete protects them from deletion,
 whoever deletes them: reading it as one of those controls is ours.
 
 ### MP.NIS2.1053 · 6.7.2(f) · partial, interpretation
 
-Runs [`AD-DC-02`](https://maester.dev/docs/tests/AD-DC-02), through Active Directory and PowerShell remoting.
+**What the check evaluates.** [AD-DC-02](https://maester.dev/docs/tests/AD-DC-02) reads `EnableSMB1Protocol` on
+`MSFT_SmbServerConfiguration` through PowerShell remoting. The pack compares the responses with the list of
+domain controllers in the forest. A short name identifies a controller only if it is unique in that inventory.
 
-**What the check evaluates.** `AD-DC-02` reads the SMB server configuration of each domain controller over PowerShell
-remoting (`MSFT_SmbServerConfiguration`) and passes when `EnableSMB1Protocol` is false on all those that answer.
+The account used by `Connect-Maester` needs WinRM access to the PowerShell endpoint and permission to read the
+SMB configuration on each controller. From a computer outside the domain, check the HTTPS listener or the
+applicable WinRM `TrustedHosts` entry. If a session fails, check name resolution, network access, firewall
+rules and the permissions of the account.
 
-**What a pass supports.** The SMBv1 protocol, which Microsoft has deprecated, is off on the domain controllers that
-answered. Member servers, workstations and the SMBv1 client are not read; a domain controller that does not answer is
-not counted. Domain controllers of other domains, and systems outside the Active Directory domain, are not read.
+**What a pass supports.** Every controller listed in the forest returned a readable setting and had SMBv1
+disabled. This supports point 6.7.2(f) for the SMB server on those controllers. Member servers, workstations
+and SMB clients are outside this check.
 
-**Interpretation.** The point leaves to the entity which connections and services it does not need. The check reads one
-that the guidance of Microsoft names: reading it in place of the entity's decision is ours.
+An enabled SMBv1 server fails the test. If none is enabled among the responses but a controller is missing,
+investigate that controller. The test skips if no configuration is returned or if the inventory is unavailable
+and there is no evidence of an enabled server.
+
+**Interpretation.** The point leaves to the entity which connections and services it does not need. The check
+reads one that the guidance of Microsoft names: reading it in place of the entity's decision is ours.
+
+**What a fail means.** SMBv1 is enabled on at least one domain controller. Read the results of the check under
+**What Maester found**.
 
 ### MP.NIS2.1054 · 6.2.2(c) · partial, interpretation
 
@@ -978,8 +1046,7 @@ Runs [`AZDO.1015`](https://maester.dev/docs/tests/AZDO.1015), [`AZDO.1016`](http
 **What the checks evaluate.** The checks read the pipeline settings of the Azure DevOps organisation. `AZDO.1015` passes
 when only variables marked settable at queue time can be set; `AZDO.1016` and `AZDO.1017` when the job authorization
 scope of non-release and of classic release pipelines is limited to the current project; `AZDO.1018` when YAML pipelines
-reach only the repositories they reference; `AZDO.1022` when pull requests from forked GitHub repositories are built
-with protections on; `AZDO.1023` when Marketplace tasks are disabled; and `AZDO.1025` when the arguments of shell tasks
+reach only the repositories they reference; `AZDO.1022` when pull requests from forked GitHub repositories use the forkProtectionEnabled setting; `AZDO.1023` when Marketplace tasks are disabled; and `AZDO.1025` when the arguments of shell tasks
 are validated.
 
 **What a pass supports.** Security requirements on one part of the development environment, the pipelines of the
@@ -991,6 +1058,9 @@ platforms outside Microsoft, are not read.
 **Interpretation.** Point 6.2.2(c) asks the entity to lay down security requirements for its development environments.
 The checks read settings that apply requirements of this kind: reading them in place of the entity's own requirements is
 ours.
+
+Only forkProtectionEnabled determines AZDO.1022. It displays the settings for secrets, job scope and comments
+without testing their individual values.
 
 ### MP.NIS2.1055 · 6.2.2(c) · partial, interpretation
 
@@ -1031,10 +1101,8 @@ automatically, `AZDO.1040` and `AZDO.1043` when every existing Git repository is
 protection blocks secrets, and `AZDO.1044` when dependency scanning and CodeQL alerts are on. They are skipped when the
 organisation uses the bundled Advanced Security plan, or when there is no repository to read.
 
-**What a pass supports.** Security testing runs in the development life cycle of the organisation: secrets, vulnerable
-dependencies and code flaws are looked for in every repository, and secret pushes are blocked. Whether alerts are
-handled, other testing such as penetration tests, and repositories outside Azure Repos are not read. Azure DevOps
-organisations other than the one Maester connects to, and development platforms outside Microsoft, are not read.
+**What a pass supports.** Scanning is enabled for secrets, dependencies and code. Disabling Marketplace tasks
+can prevent default scans. The checks do not confirm execution or remediation.
 
 **Interpretation.** Point 6.2.2(d) asks for security testing processes. The checks read that scanning tools are on:
 reading them as those processes is ours.
@@ -1049,11 +1117,8 @@ Runs [`CIS.GH.1.2.2`](https://maester.dev/docs/tests/CIS.GH.1.2.2),
 members cannot create public or private repositories, `CIS.GH.1.3.2` when members cannot create teams, and
 `CIS.GH.1.3.8` when the base permission of members on repositories is strict.
 
-**What a pass supports.** Security requirements on who shapes the development environment are applied in the GitHub
-organisation: repositories and teams are created by those the organisation chooses, and members start with strict
-permissions. Repository rules, Actions settings and other organisations are not read. `CIS.GH.1.2.3` and `CIS.GH.1.2.4`
-are left out: when members can delete repositories or issues, they ask for a manual review instead of failing. GitHub
-organisations other than the one Maester connects to, and other development platforms, are not read.
+**What a pass supports.** Members cannot create public or private repositories or teams and start with strict
+permissions. Internal repository creation does not affect the verdict.
 
 **Interpretation.** Point 6.2.2(c) asks the entity to lay down security requirements for its development environments.
 The checks read settings that apply requirements of this kind: reading them in place of the entity's own requirements is
@@ -1082,54 +1147,77 @@ exists and is sent elsewhere: reading the stream as evidence that it is kept and
 
 ### MP.NIS2.1074 · 11.6.2(b) · partial, interpretation
 
-Runs `AD-GPOREP-17` and `AD-GPOREP-19`, or `AD-GPOREP-17` alone when Maester's legacy tag table confirms the merger.
+With separate checks, as in Maester 3.0.0, a readable scan with no finding requires investigation because
+file read errors can be omitted. If a secret is reported, the test runs
+[AD-GPOREP-17](https://maester.dev/docs/tests/AD-GPOREP-17) for `cpassword` and `AD-GPOREP-19` for listed
+default passwords. When the installed catalogue confirms the merger, as in 3.1.0-rc04, it runs `AD-GPOREP-17`
+alone for both. If the pack cannot confirm coverage, it skips the test and flags any finding already visible
+in the reports.
 
-**What the checks evaluate.** The reports must show neither a nonempty `cpassword` in the XML nor a listed
-default password in the fields checked in SYSVOL. A detected secret takes precedence over an incomplete scan.
-Without a finding, missing reports or unreadable files prevent a pass.
+The test fails when one check fails, even if another one did not reach a verdict. Otherwise it ends in error
+when a check ended in error, and is skipped when a check did not reach a verdict, with the result of each check
+in the reason.
 
-**What a pass supports.** No password set through Group Policy Preferences, and none of the common default passwords
-that the check lists, can be read by any user of the domain from SYSVOL. Other passwords in clear text in SYSVOL,
-scripts, files that cannot be parsed and secrets outside SYSVOL are not read. Domain controllers of other domains, and
-systems outside the Active Directory domain, are not read.
+**What the checks evaluate.** Maester scans XML files for nonempty `cpassword` attributes and checks selected
+XML fields and registry values in `GptTmpl.inf` security templates for common default passwords. The pack skips
+an empty or incomplete scan with no finding. A finding in a readable file still counts when another file could
+not be scanned.
 
-**Interpretation.** Point 11.6.2(b) asks for a process that keeps secret authentication information confidential. The
-checks read one place where that confidentiality is known to fail: reading their absence as part of that process is
-ours.
+**What a pass supports.** The scan found neither of these two kinds of exposed secrets in the files it checked.
+It does not cover arbitrary clear-text passwords, scripts, files that cannot be parsed or secrets outside this
+domain's SYSVOL. A pass provides technical evidence for 11.6.2(b) within this scope.
+
+**Interpretation.** Point 11.6.2(b) asks for a process that keeps secret authentication information
+confidential. The checks read one place where that confidentiality is known to fail: reading their absence as
+part of that process is ours.
+
+**What a fail means.** At least one Group Policy object holds a `cpassword` attribute, or one of the common
+default passwords, in its SYSVOL files. Read the results of the checks under **What Maester found**.
+
+Maester 3.0 can omit SYSVOL file read errors. Verify the files before concluding that no password was found. A
+reported secret still fails. A linked GPO without a report prevents a pass. Orphan SYSVOL folders with no
+directory object are outside the inventory.
 
 ### MP.NIS2.1075 · 11.3.2(b) · partial, interpretation
 
-Runs [`AD-SPN-12`](https://maester.dev/docs/tests/AD-SPN-12), through Active Directory.
+The pack reads the domain and looks for the built-in Administrator account (RID 500). If it cannot find that
+account it skips the test. AD-SPN-12 checks for registered service principal names. A failure reports the
+account and the number of names read.
 
-**What the check evaluates.** The test first reads the user accounts of the domain and is skipped when the built-in
-Administrator account, whose relative identifier is 500, is not among them, since `AD-SPN-12` would then pass.
-`AD-SPN-12` reads the built-in Administrator account of the domain, whose relative identifier is 500, and passes when it
-has no service principal name; despite its title, the other members of Domain Admins are not read.
-
-**What a pass supports.** The built-in Administrator account of the domain does not also serve as a service account, and
-so cannot be targeted by Kerberoasting. The other members of Domain Admins and other administration accounts are not
-read. Domain controllers of other domains, and systems outside the Active Directory domain, are not read.
-
-**Interpretation.** Point 11.3.2(b) asks for accounts used only for administration. A service principal name shows that
-a service runs under the account: reading its absence as evidence that the account serves administration only is ours.
+**What a pass supports.** No SPN was read for that account. The test does not identify services without a
+registered SPN or assess other administrators.
 
 ### MP.NIS2.1076 · 11.3.2(c) · partial, interpretation
 
-Runs `AD-USER-29` for users and `AD-DCOMP-02` for computers when available.
+The test checks the user accounts and computer accounts of this Active Directory domain. Both checks must pass.
 
-**What the checks evaluate.** If the separate computer check is absent, the pack reads computer accounts
-from the domain state and excludes domain controllers and managed service accounts. A user or in-scope
-computer trusted for unconstrained delegation fails the test. An unread category cannot establish a pass.
-Constrained delegation alone is outside this check.
+- For computers, the pack checks the cached computer inventory itself. It excludes managed service account
+classes and identifies a domain controller by matching its `serverReference` to the computer's distinguished
+name. Only a controller without a reference is matched by DNS name.
+- For users, [AD-USER-29](https://maester.dev/docs/tests/AD-USER-29) checks `TrustedForDelegation`. Protocol
+transition (`TrustedToAuthForDelegation`) alone does not fail the test.
 
-**What a pass supports.** Outside the domain controllers, no account can receive and reuse the Kerberos tickets of the
-users who connect to it, administrators included, which would let whoever controls it act with their privileges anywhere
-in the domain. Constrained and resource-based delegation, and other administration privileges, are not read. Domain
-controllers of other domains, and systems outside the Active Directory domain, are not read.
+The test fails when one check fails, even if another one did not reach a verdict. Otherwise it ends in error
+when a check ended in error, and is skipped when a check did not reach a verdict, with the result of each check
+in the reason.
 
-**Interpretation.** Point 11.3.2(c) asks that administration privileges be restricted. Unconstrained delegation lets an
-account act with the privileges of any user who connects to it: reading its absence as one of those restrictions is
-ours.
+**What the checks evaluate.** A user account or a computer outside the domain controllers with
+`TrustedForDelegation` set fails the test, even when another inventory is missing. An empty inventory cannot
+support a pass. If the pack cannot verify a computer's class, identity or delegation flag, the local check
+reports an error unless another account already proves the failure.
+
+**What a pass supports.** None of the user and computer accounts assessed outside the domain controllers is
+trusted for unconstrained delegation. The test does not request the separate `ServiceAccounts` inventory. If a
+user delegation flag is missing or not Boolean, check `userAccountControl`. Without a confirmed failure the test
+skips. The test covers neither constrained nor resource-based delegation, other administration privileges, other
+domains or systems outside the domain.
+
+**Interpretation.** Point 11.3.2(c) asks that administration privileges be restricted. Unconstrained delegation
+lets an account act with the privileges of any user who connects to it: reading its absence as one of those
+restrictions is ours.
+
+**What a fail means.** At least one computer other than a domain controller, or one user account, is trusted for
+unconstrained delegation. Read the results of the checks under **What Maester found**.
 
 ### MP.NIS2.1044 · 6.10.2(c) · partial, interpretation
 
@@ -1153,6 +1241,9 @@ and systems outside this Microsoft 365 tenant, are not read.
 **Interpretation.** The point names the vulnerabilities that the entity identifies as critical to its operations, and
 asks that they be addressed without undue delay. The test reads the severity that Microsoft gives, and the time since
 publication: reading these in place of the entity's own rating and delay is ours.
+
+A documented permission or role denial from the hunting API also skips the test if Maester has dropped the HTTP
+status.
 
 ### MP.NIS2.1045 · 8.1.3 · partial, interpretation
 
@@ -1181,6 +1272,9 @@ at least one Approve or Deny, made within the last `Nis2.AccessReviewIntervalDay
 (`reviewedDateTime`), not the planned end of the review. Not reviewed and Don't know do not count. It fails when no
 review exists, or none ended with a decision in that period.
 
+A default decision can count even when no reviewer responded. Reviews limited to service principals do not count.
+A recent decision in `AutoReviewing` or `AutoReviewed` calls for investigation if no other instance qualifies.
+
 **What a pass supports.** Access rights in Microsoft Entra ID were reviewed within the entity's period, and the review
 keeps its decisions. Not what each review covers, nor whether every right was reviewed, nor the changes made after it.
 Identities and sign-ins outside this Microsoft Entra tenant, such as accounts in another identity provider or directory,
@@ -1192,16 +1286,20 @@ The test reads role assignments, the device members of a group and sign-in logs 
 
 **What the test evaluates.** The test lists the users who hold one of the highly privileged roles of the CISA baseline,
 the roles that `MP.NIS2.1025` reads, active or eligible, directly or through a role-assignable group, eligible members
-of the group included. It reads their successful sign-ins of the last 7 days and the devices of the group in
+of the group included. It reads their successful interactive sign-ins of the last 7 days and the devices of the group in
 `Nis2.AdminWorkstationGroupId`, nested groups included. It fails when a successful sign-in came from a device outside
 the group. It asks for investigation when the only obstacle is sign-ins without a device ID, as from an InPrivate window
-or a client that sends no device identity, or eligible assignments that it could not read. It passes otherwise. Limits:
+or a client that sends no device identity, or an incomplete list of holders. It passes otherwise. Limits:
 Microsoft Graph v1.0 gives interactive sign-ins only; the 7 days are the depth of observation, not a period of the
 Regulation; an eligible account counts even when it did not activate the role; roles and the group are read as they are
 at the time of the run, sign-ins over the last 7 days. Emergency access accounts, from Maester's
 `EmergencyAccessAccounts` setting, are read like the others and marked in the table.
 
-**What a pass supports.** For the highly privileged roles read, the holders sign in only from the workstations that the
+The pack reads active users of eligible groups, including nested users. A missing principal, a group that cannot be
+found or a further level of eligibility leaves the list incomplete. User IDs suffice when Graph omits principal
+names. A missing emergency group is reported separately. Access denied skips the test. A service error stops it.
+
+**What a pass supports.** For the highly privileged roles read, the current holders made successful interactive sign-ins in the last seven days only from the workstations that the
 entity designates. Not what else the workstations are used for, nor their configuration, nor the other roles, nor
 service principals. Identities and sign-ins outside this Microsoft Entra tenant, such as accounts in another identity
 provider or directory, are not read.
@@ -1215,14 +1313,15 @@ for administration only, is not read: a pass says nothing about what else the wo
 
 The test reads the devices that Microsoft Intune manages through Microsoft Graph.
 
-**What the test evaluates.** The test lists the devices that Intune manages and passes when each synced with Intune
-within the last `Nis2.DeviceSyncDays` days (`lastSyncDateTime`). A device that never synced, or whose sync date is in
-the future, is not up to date. The table shows the management agent of each device listed. It is skipped when Intune
-manages no device.
+**What the test evaluates.** This pack checks the last sync (`lastSyncDateTime`) of Intune devices that this
+connection can read. A missing date, a sync older than `Nis2.DeviceSyncDays` or a timestamp more than five minutes
+ahead fails. The test counts Defender-only records (`msSense`) separately. It skips if there are no other devices.
+It also reports the platform and threshold of each visible cleanup rule from Microsoft Graph beta. These rules can
+hide inactive devices from Intune reports. Their effect on the Graph inventory is unverified. If this secondary read
+fails, a note reports the missing rules and the sync verdict stands.
 
-**What a pass supports.** The Intune inventory holds no device whose state is older than the entity's period: its
-entries are up to date. Not its completeness, nor its accuracy, nor assets that Intune does not manage. Devices that
-Microsoft Intune does not manage, and systems outside this Microsoft 365 tenant, are not read.
+**What a pass supports.** Each evaluated device has a recent sync. Hardware and software inventory details can be
+older. The test does not check completeness, accuracy or assets outside Intune.
 
 **Interpretation.** The point asks for an accurate and up-to-date inventory. The test reads how recently each device
 synced with Intune: reading the freshness of the sync in place of the accuracy of the inventory is ours.
@@ -1232,28 +1331,43 @@ synced with Intune: reading the freshness of the sync in place of the accuracy o
 The test reads the device members of a group, their Microsoft Intune enrolment, their group memberships and the Intune
 configuration policies assigned to them through Microsoft Graph.
 
-**What the test evaluates.** The test reads the Windows devices of the group in `Nis2.AdminWorkstationGroupId`, nested
-groups included, leaving out, as `MP.NIS2.1047` does, a device object without a device ID, and the configuration
-policies of Microsoft Intune, those of the settings catalog, endpoint security and security baselines, with their
-assignments. A policy reaches a workstation when it is assigned to all devices or to a group the workstation belongs to,
-nested groups included, and no exclusion names one of its groups. For each workstation the test then reads three
-settings among the policies that reach it: App Control for Business enforced, by built-in controls with audit mode off
-or by an uploaded policy without the Audit Mode option (an uploaded policy with an Allow rule on every file,
-`FileName="*"`, asks for investigation); Windows Firewall on for the domain, private and public networks; and network
-protection of Microsoft Defender in block mode. It fails when a workstation is not enrolled in Intune, or when one of
-the three is missing, in audit mode, turned off or, for the firewall and network protection, set to opposite values by
-two policies; several App Control for Business policies all apply, so they are not compared. It asks for investigation
-when the only obstacle is an assignment filter, which the test does not evaluate, a setting it cannot read, or a profile
-of an older type, such as an Endpoint protection or a custom profile, assigned to that workstation, which it does not
-read. It passes otherwise. Assignments to all users and to groups of users are not counted: the test cannot tell who
-signs in on a workstation. It reads what Intune assigns, not what each workstation reports. The configuration policies,
-their settings and the profiles of older types are read through Microsoft Graph beta.
+**What the test evaluates.** The pack checks the Windows devices in `Nis2.AdminWorkstationGroupId`, including
+nested groups. The table flags devices that lack a usable device ID or operating system for investigation unless
+the reported system rules out Windows. Each must be enrolled in Intune. A Defender-only record (`msSense`) does
+not count as enrolment. Co-management requires confirmation that Intune manages Endpoint Protection. A missing
+or false value in Graph beta requires investigation.
 
-**What a pass supports.** On the administration workstations that the entity designates, Intune assigns a policy that
-lets only allowed applications run, keeps the firewall on for every network and blocks connections to dangerous sites.
-Whether the workstations apply them, which applications the App Control policy allows, the firewall rules, web content
-filtering in Microsoft Defender for Endpoint, and devices other than Windows are not read. Devices that Microsoft Intune
-does not manage, and systems outside this Microsoft 365 tenant, are not read.
+The test checks the assignments that this connection can read. A user target, an exclusion mixing devices and
+users, a hidden or missing assignment group, an exclusion filter or only filtered inclusions can make an
+assignment uncertain. An uncertain setting needs investigation when it is the only evidence or can contradict an
+enabled setting. A device exclusion without a filter removes a device target. An exclusion filter takes
+precedence over an unfiltered assignment.
+
+App Control must use built-in controls outside audit mode, an enforced XML base with `Enabled:UMCI` or an
+Endpoint protection profile that enforces `appLockerApplicationControl`. Audit mode alone fails. Readable bases
+restrict one another. A wildcard Allow (`FileName="*"` or `FilePath="*"`) or kernel-only policy cannot prove
+enforcement alone. A supplemental policy cannot enforce on its own and warrants investigation beside an enforced
+base. Unreadable XML, unrecognised `applicationcontrolv2_` settings and the older `applicationcontrol_policies_`
+template require investigation.
+
+The test requires the firewall for domain, private and public networks and network protection in block mode.
+In legacy Endpoint protection profiles, `userDefined` and `notConfigured` express no network protection
+setting. Conflicting settings catalog policies fail the test, even alongside a legacy profile. A conflict on
+any one firewall profile is enough. A custom OMA-URI targeting Firewall, Defender’s `EnableNetworkProtection`
+or App Control requires investigation. Antivirus exclusions do not affect this check.
+
+For legacy security profiles (`intents`) and ADMX profiles, the test reads settings only if the profile could
+reach a workstation. Unless a catalog conflict is established, a legacy setting calls for investigation of
+that control even if another policy enables it, disables it or sets audit mode. Empty and `notConfigured`
+intent values do not count. An unidentifiable setting or a rejected ADMX definition expansion (HTTP 400)
+leaves all three controls to review. The test recognises technical names and some English and French labels.
+With the English labels returned by default, readable ADMX settings outside the three protections are
+ignored, including Windows Update and Remote Desktop settings. If the combined request for intents and
+assignments returns HTTP 400, the test retries without expansion and reads assignments separately except
+where `isAssigned` is false.
+
+**What a pass supports.** Intune assigns the three controls to the evaluated workstations. This does not establish
+deployment, the permitted application list, firewall rules or actual workstation use.
 
 **Interpretation.** The points ask that administration systems serve administration only and be separated logically from
 other application software. Application control limits what runs on the workstation, and the firewall and network
@@ -1265,24 +1379,19 @@ show which applications and sites the entity considers needed for administration
 The test reads the virtual machines and the Azure Backup items of the Recovery Services vaults through Azure Resource
 Graph.
 
-**What the test evaluates.** The entity declares in `Nis2.BackupScopes` the scopes that it protects with Azure Backup;
-when another tool backs up its virtual machines, it does not declare them, and the test is skipped. For Azure virtual
-machines, the test lists the machines and the Azure Backup items of Recovery Services vaults through Azure Resource
-Graph, and judges each machine: protected when one of its items is `Protected` with a completed last backup; otherwise
-not protected when one of its items failed (`Failed` or `Unhealthy`); otherwise being set up when an item is `IRPending`
-or has no completed backup yet; otherwise missing. After a successful backup, the status read is `Completed` or
-`CompletedWithWarnings`, not `Healthy` as Microsoft documents it for `lastBackupStatus`: the test accepts all three. The
-verdict: a machine missing or with a failed backup fails the test; otherwise a machine being set up asks for
-investigation; otherwise it passes. When Azure Resource Graph cannot be read, the test is skipped and says so; with no
-virtual machine, it is skipped too. The Microsoft 365 part of points 4.2.1 and 4.2.2(b), mailboxes, OneDrive and sites
-backed up with Microsoft 365 Backup, is not tested yet: Microsoft documents its Backup Storage APIs for registered
-backup applications (https://learn.microsoft.com/graph/backup-storage-error-codes), and in the lab Microsoft Graph
-refused the protection units with a 403, delegated and app-only, with the service active.
+**What the test evaluates.** When Nis2.BackupScopes includes AzureVirtualMachines, Azure Resource Graph supplies
+virtual machines and their Recovery Services backup items. A machine passes with an active Protected item whose last
+backup is Completed, CompletedWithWarnings or Healthy, without reported disk selection. A nonempty exclusion list or
+any inclusion list leaves coverage to check. A stopped, paused or suspended item never overrides an active one. No
+item, stopped protection alone, a protection error or a failed backup fails the test. Pending setup, unknown states
+and selective backups require investigation if no failure is found. The table shows lastBackupTime for up to 50
+active items without judging age. Other backup tools, Backup vaults and Microsoft 365 data are outside this check.
 
-**What a pass supports.** Every Azure virtual machine that Azure Resource Graph returns is protected by Azure Backup,
-with a completed last backup. Whether backups can be restored, and configuration data, are not read; the data of
-Microsoft 365 is not tested yet. Subscriptions that this Azure connection cannot read, Backup vaults of Azure Backup,
-backups made with other tools, and the data of Microsoft 365 are not read.
+**What a pass supports.** A pass supports points 4.2.1 and 4.2.2(b) for the VMs in Nis2.BackupScopes. Each has a
+protected item with a completed backup and no reported disk exclusion. No age threshold is declared. The result
+covers only the Azure resources this connection can read. With Reader on one resource group, even a visible
+subscription can return only part of its inventory. Azure Resource Graph errors 401 and 403 skip the test. Other
+errors, including throttling and timeouts, end it in Error.
 
 **Interpretation.** Point 4.2.2(b) asks for assurance that backup copies are complete. The test reads that each Azure
 virtual machine is under protection with a completed backup: reading that coverage as completeness is ours, and it says
@@ -1314,6 +1423,10 @@ are not read.
 period to whole locations: reading that setting as the application of the entity's periods is ours, and the deletion
 column is reported, not judged.
 
+A matching rule with excluded item classes or a content query supplies partial evidence. An adaptive scope needs
+review even with an empty static target list. Check Microsoft365Groups for group-connected sites excluded from
+the SharePoint location.
+
 ### MP.NIS2.1062 · 1.1.1(f), 10.1.1 · partial, interpretation
 
 The test reads the terms of use agreement, the Conditional Access policies and, where the connection allows it, the
@@ -1324,11 +1437,15 @@ presents its policy on the security of network and information systems. The test
 that grant access only with that agreement. It passes when one of them is enabled, applies to all users and all
 resources, has no condition that narrows it, such as platforms, locations, client apps, risk levels, a device filter or
 an application filter, and requires the agreement together with any other control, so that no other control can stand in
-for it; an exclusion is accepted only for the emergency access accounts of Maester's `EmergencyAccessAccounts` setting,
+for it; an exclusion is accepted only for the emergency access accounts and groups of Maester's `EmergencyAccessAccounts` setting,
 an account declared by its user principal name being resolved to its object ID (a name that matches no user, or a
-refused read of it, skips the test), and for the Directory Synchronization Accounts role, which Microsoft recommends
-excluding for the Microsoft Entra Connect account. It fails when no enabled policy requires the agreement, policies in
-report-only mode included. It asks for investigation when the only policies that require it exclude other users, groups,
+refused read of it, skips the test), and for the two directory synchronization role IDs recognized by
+Maester. Only a policy visible in Graph v1.0 can prove the requirement. Before reporting that no enabled
+policy requires the agreement, the test checks Graph beta. An additional enabled policy naming the agreement
+calls for investigation. If users must accept the terms on each device, Microsoft requires you to exclude
+Microsoft Intune Enrollment. That exclusion narrows the resources covered and calls for investigation. A
+policy in report-only mode cannot meet the requirement. The test also asks for investigation when the only
+policies that require it exclude other users, groups,
 roles or guests, narrow the sign-ins they apply to, or offer the agreement as one choice among other controls. The pass
 names the exclusions it admitted. It reports, without judging them, the number of users who accepted the agreement,
 whether users must accept it again and whether acceptances expire (`termsExpiration`), when the connection can read
@@ -1338,9 +1455,10 @@ permission, although its permissions reference lists both as application permiss
 read the agreement and the list of its acceptances. Without them, delegated or app-only, the agreement and its
 acceptances are reported as not read, and the verdict comes from the policies alone.
 
+The result counts excluded emergency users and groups separately. A value of `none` on insider risk or transfer methods does not limit sign-ins.
+
 **What a pass supports.** The users who sign in to the tenant, guests included, have to accept the agreement that the
-entity declares before reaching any resource, except the emergency access accounts and the Directory Synchronization
-Accounts role when the policy excludes them. What the agreement says, whether it presents the whole policy, and the
+entity declares before reaching any resource, except emergency access accounts, groups and directory synchronization roles when the policy excludes them. What the agreement says, whether it presents the whole policy, and the
 employees, suppliers and service providers who never sign in to the tenant are not read. Identities and sign-ins outside
 this Microsoft Entra tenant, such as accounts in another identity provider or directory, are not read.
 
@@ -1354,23 +1472,21 @@ people understand their responsibilities.
 
 The test reads the backup policies of the Recovery Services vaults through Azure Resource Graph.
 
-**What the test evaluates.** The entity declares in `Nis2.BackupRetentionDays` the minimum retention, in days, that its
-backup policies configure. The test reads the backup policies of the Recovery Services vaults that Azure Resource Graph
-returns, and judges only those that protect at least one item, read on the protected items that are not stopped. For
-each, it takes the configured retention: the longest retention among the daily, weekly, monthly and yearly schedules
-that the policy sets, in days (a week counts 7, a month 30, a year 365), and shows the retention of each schedule; for a
-workload policy, such as SQL Server in a virtual machine, it reads the full backups, and reports the log backups without
-judging them. It fails when the configured retention of a policy in use is shorter than declared, asks for investigation
-when the retention of a policy in use cannot be read, and passes otherwise. Policies that protect nothing are listed and
-not judged. The oldest recovery point that a vault actually holds is not read: a policy changed recently, or an item
-protected recently, may not have points that far back yet. Snapshot retention for instant restore and archive tiering
-are not read.
+**What the test evaluates.** Azure Resource Graph identifies policies in use from protected items, excluding
+ProtectionStopped, ProtectionPaused and BackupsSuspended. Compare the shortest daily, weekly, monthly or yearly
+retention with Nis2.BackupRetentionDays. Each year or group of 12 months counts as 365 days, each remaining month as
+30 days and each week as seven days. The test fails for any shorter schedule. Otherwise a missing policy ID, an
+unreadable policy or an unreadable duration (shown as ?) requires investigation. Policies without items do not
+count. VM workloads such as SQL Server use full backup schedules only. Actual recovery point dates, instant restore
+snapshots and archive storage remain outside this check.
+For Azure Files, the test uses `vaultRetentionPolicy.vaultRetention` when `retentionPolicy` is null.
+It does not assess snapshot retention.
 
-**What a pass supports.** The configured retention of every Azure Backup policy that protects an item keeps recovery
-points at least as far back as the entity declares, a month counted as 30 days and a year as 365; between the points of
-the longest schedule, fewer points are kept. Which items should be backed up (point 4.2.1, read by `MP.NIS2.1060`) and
-the requirements behind the period are not read. Subscriptions that this Azure connection cannot read, Backup vaults of
-Azure Backup, and backups made with other tools are not read.
+**What a pass supports.** A pass supports point 4.2.2(f) for the Recovery Services policies in use. Every schedule
+assessed meets Nis2.BackupRetentionDays. Only full backups count for workloads inside VMs. The test excludes Backup
+vaults and other backup tools. The result covers only the Azure resources this connection can read. With Reader on
+one resource group, even a visible subscription can return only part of its inventory. Azure Resource Graph errors
+401 and 403 skip the test. Other errors, including throttling and timeouts, end it in Error.
 
 **Interpretation.** Point 4.2.2(f) asks that backup plans include retention periods based on business and regulatory
 requirements. The test reads the retention set in Azure Backup against the period the entity declares: reading that
@@ -1381,51 +1497,62 @@ setting as the period of the plan is ours, and the requirements behind the perio
 The test reads the group, and the Windows update rings of Microsoft Intune with their assignments, through Microsoft
 Graph.
 
-**What the test evaluates.** The entity declares in `Nis2.UpdatePilotGroupId` the group whose devices test Windows
-quality updates first. The test reads the Windows update rings of Microsoft Intune
-(`windowsUpdateForBusinessConfiguration`) and their assignments. Pilot rings are those assigned to the pilot group; the
-other rings are those assigned to all devices, to all users or to other groups. It passes when the longest quality
-update deferral among the pilot rings is shorter than the shortest among the other rings, so that the pilot devices
-receive each quality update first. It fails when no ring is assigned to the pilot group, when no other ring exists, or
-when a pilot ring defers as long as another ring. It asks for investigation when a ring assigned to all devices or all
-users does not exclude the pilot group, which then receives both rings and their conflict, or when an assignment uses a
-filter, which the test does not evaluate. Feature update deferrals and paused rings are reported, not judged. Nested
-groups are not compared: a pilot group placed inside the group of another ring is not detected. A pilot group without a
-member asks for investigation, when the rings meet the other conditions: it receives the updates first, but no device
-tests them.
+**What the test evaluates.** The pack reads Intune update rings and assignment filters through Microsoft Graph beta.
+It compares the longest quality update deferral among rings assigned to `Nis2.UpdatePilotGroupId` with the shortest
+deferral of all other assigned rings that this connection can read. A ring targeting both the pilot and another
+group counts only as a pilot ring. Pilot rings must defer for fewer days. The test compares users and devices across
+included and excluded groups, including nested groups. It requests up to 999 members per page without
+filtering by type and follows subsequent pages. It counts only users and devices. A paused pilot ring, an
+assignment filter, an included group with no visible user or device, a missing assignment group, a member
+without an ID or type, or a possible overlap requires investigation. If an excluded group returns no members,
+the test checks its visibility. Hidden membership requires investigation. An empty exclusion group with no
+hidden membership is allowed. Feature deferrals and pauses outside the pilot are displayed only. The test
+fails if an assigned pilot or comparison ring is missing, a pilot ring excludes the pilot
+group or one of its members, or the longest pilot deferral reaches or exceeds the shortest other deferral.
 
-**What a pass supports.** Devices of the pilot group receive Windows quality updates a number of days before the other
-devices that Intune manages. Whether anyone checks the updates on the pilot devices, updates of other software, feature
-update profiles and Windows Autopatch are not read. Devices that Microsoft Intune does not manage, and systems outside
-this Microsoft 365 tenant, are not read.
+**What a pass supports.** The configured deferral schedules quality updates for the pilot before the other rings.
+Devices without a ring, expedited updates that bypass deferrals, settings catalog policies, Autopatch, delivery and
+actual testing are outside this check.
 
-**Interpretation.** Point 6.6.1(b) asks that security patches be tested before they reach production systems. The test
-reads that a pilot group receives quality updates first: reading that earlier delivery as testing is ours, and it does
-not show that the entity tests anything on the pilot devices.
+**Interpretation.** Point 6.6.1(b) asks that security patches be tested before they reach production systems. The
+shorter deferral gives the pilot a head start in the ring configuration. This alone cannot establish that the entity
+tested a patch.
 
 ### MP.NIS2.1063 · 8.1.2(a), 10.1.2(a) · partial, interpretation
 
-The test reads the simulation automations of Attack simulation training through Microsoft Graph v1.0, and its training
-campaigns through Microsoft Graph beta, the only version that has them.
+This test is the pack's own: no check of Maester 3.0.0 reads this. The test reads the simulation automations of
+Attack simulation training through Microsoft Graph v1.0, and its training campaigns through Microsoft Graph
+beta, the only version that has them. The test passes on either of two readings. A simulation automation counts
+when its status is `running`, the latest `succeeded` start in `simulationAutomations/{id}/runs` lies within the
+interval and the next run is scheduled no more than that interval after it. For a current or completed campaign
+launched in that period the pack reads `includedAccountTarget` and `excludedAccountTarget` separately. Only
+`includeAll` with an empty address book exclusion counts. An unknown run status, an unreadable start time for a
+successful run or an unknown campaign target calls for investigation if no other activity qualifies. If the
+`runs` request fails, HTTP 401 or 403 skips the test and any other error ends it in `Error`. Reading runs
+requires `AttackSimulation.Read.All`, which `Connect-Maester` does not request. If the beta campaign list
+returns HTTP 400 or 404, the test uses the automations alone and asks for investigation when none counts. It
+fails when no automation and no campaign counts. It reads that a campaign was assigned to all users, not that
+every user completed it.
 
-**What the test evaluates.** The test passes on either of two readings. A simulation automation counts when its status
-is `running`, its last run falls within the last `Nis2.AwarenessIntervalDays` days, and its next run is scheduled within
-the next `Nis2.AwarenessIntervalDays` days: the simulations repeat at that pace. A training campaign counts when it was
-launched within that period, is in progress or completed, targets all users, and has no exclusion target of any form
-(addresses, an address book or another type). The training campaigns exist only in Microsoft Graph beta: when they
-cannot be read, the test decides on the automations alone, and asks for investigation when none counts. It fails when no
-automation and no campaign counts. It reads that a campaign was assigned to all users, not that every user completed it.
+Attack simulation training needs Microsoft Defender for Office 365 Plan 2. The Regulation sets no value: the
+test reads `Nis2.AwarenessIntervalDays`, from 1 to 730, and is skipped when it gets no value.
 
-**What a pass supports.** Attack simulation training ran a simulation automation within the period that the entity
-declares, with its next run within the same period, or assigned a training campaign to all its users in that period. Who
-an automation reaches, which users completed a training, whether new employees are covered, what users learn, and
-awareness activities outside Microsoft Defender for Office 365 are not read. Systems and services outside this Microsoft
-365 tenant are not read.
+**What a pass supports.** Attack simulation training completed a successful simulation run within the period
+that the entity declares, with its next run within the declared interval from that success, or assigned a
+training campaign to all its users in that period. Who an automation reaches, which users completed a training,
+whether new employees are covered, what users learn, and awareness activities outside Microsoft Defender for
+Office 365 are not read. This is technical evidence for 8.1.2(a) and 10.1.2(a), within that scope. Systems and
+services outside this Microsoft 365 tenant are not read.
 
-**Interpretation.** Point 8.1.2(a) asks for an awareness programme scheduled over time, repeated, that covers new
-employees, and point 10.1.2(a) for mechanisms that make everyone understand and follow the cyber hygiene practices. The
-test reads a recurring simulation automation or a campaign for all users: reading that setting as the programme and the
-mechanisms is ours, and it does not show that new employees are reached or that anyone follows the practices.
+**Interpretation.** Point 8.1.2(a) asks for an awareness programme scheduled over time, repeated, that covers
+new employees, and point 10.1.2(a) for mechanisms that make everyone understand and follow the cyber hygiene
+practices. The test reads a recurring simulation automation or a campaign for all users: reading that setting as
+the programme and the mechanisms is ours, and it does not show that new employees are reached or that anyone
+follows the practices.
+
+**What a fail means.** No running simulation automation ran within the declared period with its next run due
+within it, and no training campaign was assigned to all users and launched in that period. Read the details
+under **What Maester found**.
 
 ### MP.NIS2.1066 · 6.7.2(h) · partial, interpretation
 
@@ -1433,23 +1560,23 @@ The test reads the members of the group, its Privileged Identity Management assi
 packages of entitlement management that give the group, with their assignments, through Microsoft Graph.
 
 **What the test evaluates.** The entity declares in `Nis2.ServiceProviderGroupId` the group whose membership gives its
-service providers their access. The test reads the users who are members of the group now, nested groups included, and,
+service providers their access. The test reads current group members, nested groups included, and,
 for each, how the membership is held. A membership counts as time-bound when Privileged Identity Management for groups
 shows it activated from an eligible assignment, or assigned with an end date, or when an access package that gives the
 group with the Member role was delivered to the user with an expiration. The test lists the access packages, then reads
 each one by its ID with its resource roles and scopes, as Microsoft documents it; a package that gives the group with
-the Owner role is not counted. It fails when a member holds the membership with none of these, as a permanent member. It
-asks for investigation when such a member may hold it through a nested group. It is skipped when the group has no member
-and no eligible member, when reading Privileged Identity Management for groups or the access packages is refused, with
-the missing permission named, and when either cannot be read for another reason, with the reason given. One answer is
-read otherwise: for a group that Privileged Identity Management does not manage, Microsoft Graph answers 400 with the
-message `Resource type not supported for onboarding`, and the test then reads the group as one without Privileged
-Identity Management, judged on its access packages alone; any other 400 skips it. A dynamic group can be limited in time
-neither by Privileged Identity Management nor by an access package: its members are reported as holding it permanently.
-Eligible members, who must request activation, are reported. Whether a member requested the access is not read. A member
-who holds the group through a time-bound path and through another path is counted on the time-bound one: the test does
-not look for the second path. Access given outside the group, such as direct role or application assignments, is not
+the Owner role is not counted. A permanent PIM assignment fails even when an expiring access package also grants
+membership. A non-user or an unexplained membership calls for investigation. The test also lists active PIM
+membership assignments whose principals are missing from the member list. An assignment without an end date
+fails unless it is an activation. An activation or an assignment with an end date needs investigation when
+the member is missing. The test skips a group with no visible member and no active or eligible PIM
+membership. A refusal to read assignments or packages (401 or 403) skips the test and names the missing
+permission. If Graph answers 400 with `Resource type not supported for onboarding`, the test judges the group
+on access packages alone. Any other read failure ends the test in error.
+Eligible members, who must request activation, are reported. Whether a member requested the access is not read.  Access given outside the group, such as direct role or application assignments, is not
 read.
+
+Only packages visible to the caller are read. The table puts proven permanent assignments first.
 
 **What a pass supports.** The service providers who hold the group now hold it for a set time, through an activation, an
 end date or an expiring access package. Whether each request was approved, what the group gives access to, and service
@@ -1466,23 +1593,20 @@ period, not a request.
 The test reads, through Azure Resource Graph, the Azure resources that carry the tag, their public network access and
 firewall settings, their private endpoints, and the public IP addresses of the network interfaces of virtual machines.
 
-**What the test evaluates.** The entity declares in `Nis2.CriticalResourceTag` the tag, as Name=Value, that marks its
-critical Azure resources. For each tagged resource, the test reads whether it has public network access of its own. A
-resource passes when its public network access is `Disabled`, and a virtual machine passes when none of its network
-interfaces has a public IP address of its own. A resource fails when its network rules allow all networks (`networkAcls`
-with the default action `Allow`), or when a virtual machine has a public IP address. It asks for investigation when
-public access is limited to selected networks or addresses, which the test cannot compare with the zone the entity
-means, when the resource is secured by a network security perimeter, whose rules it does not read, when public access is
-enabled on a type whose firewall rules it does not read, such as Azure SQL, or when the resource type exposes neither
-setting. Private endpoints are counted and reported, not required. Not read: public load balancers, Application Gateway,
-Front Door, Azure Bastion and NAT rules that can publish a resource without a public address of its own, the rules of
-network security perimeters, network security groups, Azure Firewall and the address ranges of a firewall.
+**What the test evaluates.** Nis2.CriticalResourceTag identifies critical Azure resources by `Name=Value`.
+The value is case-sensitive and may contain `/` or `&`. Azure
+Resource Graph supplies their public network settings. Disabled passes and a default rule allowing all networks
+fails. Other settings, including selected networks and security perimeters, need investigation. For a virtual
+machine, compare every interface it names with the interfaces and IP configurations returned. A public IP address
+fails the test. Missing interfaces or incomplete configurations require investigation. Private endpoints are
+counted. The test excludes indirect exposure through gateways, public load balancers, Front Door, Bastion and NAT
+rules, as well as security groups, firewall address ranges and perimeter rules.
 
-**What a pass supports.** The Azure resources that the entity tags as critical have no public network access of their
-own: no public IP address on a virtual machine, and public network access disabled on the other resources. Which
-resources are critical, the zones inside Azure, what reaches the private endpoints, and what publishes a resource
-through another service, such as a load balancer or a gateway, are not read. Resources outside the Azure subscriptions
-that this connection can read, resources without the tag, and systems outside Azure are not read.
+**What a pass supports.** A pass supports point 6.8.2(c) for resources tagged with Nis2.CriticalResourceTag. None
+shows public network access of its own. It does not cover untagged resources or systems outside Azure. The result
+covers only the Azure resources this connection can read. With Reader on one resource group, even a visible
+subscription can return only part of its inventory. Azure Resource Graph errors 401 and 403 skip the test. Other
+errors, including throttling and timeouts, end it in Error.
 
 **Interpretation.** Point 6.8.2(c) asks that critical systems be kept in secured zones. The test reads that tagged
 resources have no public network access of their own: reading that as a secured zone is ours, and it does not show how
@@ -1493,22 +1617,20 @@ the zone is separated inside the network.
 The test reads, through Azure Resource Graph, the virtual networks and their peerings, and the items that Recovery
 Services vaults back up.
 
-**What the test evaluates.** The entity declares in `Nis2.SubscriptionEnvironments` which Azure subscriptions run
-production and which run development and test. The test is skipped, with the subscription named, when a declared
-subscription cannot be read through this Azure connection, or when one is declared both ways. It fails when a virtual
-network of a production subscription is peered with a virtual network of a development and test subscription, in either
-direction, when a Recovery Services vault of one kind backs up a resource of the other kind, or when one vault, in any
-subscription, backs up resources of both kinds. It asks for investigation when a virtual network in a subscription that
-the entity did not declare, such as a shared hub, is peered with both kinds, since traffic may pass through it. It
-passes otherwise. Peerings are read whatever their state. Not read: connections through VPN gateways, Virtual WAN hubs,
-private endpoints across subscriptions, network security groups or firewalls, and Backup vaults of Azure Backup (Data
-Protection).
+**What the test evaluates.** Nis2.SubscriptionEnvironments labels each subscription Production or NonProduction.
+Azure Resource Graph supplies subscriptions, virtual networks, peerings, network managers and Recovery Services
+backup items. A direct peering between the two environments fails only in state `Connected`. Any other
+or missing state requires investigation. A vault linking the two environments fails. A shared hub peered with
+both or any visible Virtual Network Manager requires investigation. Managed connectivity can exist without a
+conventional peering. The test includes visible links through undeclared subscriptions. It skips declarations that
+conflict or name an unreadable subscription. It excludes VPNs, Virtual WAN hubs, private endpoints, network security
+groups, firewalls and Data Protection Backup vaults.
 
-**What a pass supports.** No direct virtual network peering and no Azure Backup vault joins the production subscriptions
-that the entity declares with its development and test subscriptions. Routes through shared hubs, gateways or the
-internet, and separation inside a subscription, are not read. Subscriptions that the entity does not declare are read
-only for the Recovery Services vaults that back up its declared subscriptions; subscriptions this Azure connection
-cannot read, and systems outside Azure, are not read.
+**What a pass supports.** A pass supports point 6.8.2(h). No visible peering or Recovery Services vault links
+production with development or test in Nis2.SubscriptionEnvironments. Connections through other mechanisms remain
+outside the test. The result covers only the Azure resources this connection can read. With Reader on one resource
+group, even a visible subscription can return only part of its inventory. Azure Resource Graph errors 401 and 403
+skip the test. Other errors, including throttling and timeouts, end it in Error.
 
 **Interpretation.** Point 6.8.2(h) asks that production systems be separated from development and testing systems,
 backups included. The test reads that declared subscriptions share no peering and no backup vault: reading the absence
@@ -1519,19 +1641,18 @@ of these links as separation is ours, and it says nothing of other paths between
 The test reads, through Azure Resource Graph, the minimum TLS version of storage accounts, Azure SQL servers, Service
 Bus and Event Hubs namespaces, and the configuration of App Service web apps.
 
-**What the test evaluates.** The entity declares in `Nis2.MinimumTlsVersion` the oldest TLS version, 1.2 or 1.3, that
-its Azure services may accept. For each storage account, Azure SQL server, Service Bus namespace, Event Hubs namespace
-and App Service web app, the test reads the minimum TLS version set on the resource. A resource passes when that version
-is the declared one or newer, and fails when it is older. It asks for investigation when no minimum version is set on
-the resource or the test cannot read it, since the service default then applies and the test does not read it. When the
-configuration of the web apps cannot be read, the test is skipped and says so. Not read: whether a storage account or a
-web app also accepts plain HTTP (`supportsHttpsTrafficOnly`, `httpsOnly`), the minimum TLS version of the deployment
-site of a web app (`scmMinTlsVersion`), cipher suites, TLS on other resource types and on custom domains, and the
-clients that connect.
+**What the test evaluates.** Azure Resource Graph supplies minimum TLS settings for Storage, SQL servers, Service
+Bus, Event Hubs, web apps and their deployment slots. Each slot has its own setting. A lower setting needs raising
+even if the service has retired the protocol. When Nis2.MinimumTlsVersion is 1.3, a value of 1.2 for Storage or SQL
+requires investigation. Storage cannot enforce 1.3 and the Azure SQL service pages do not list 1.3 as a minimum. A
+missing or unreadable value also requires investigation. This test excludes HTTP, SCM settings, cipher suites,
+custom domains, clients and other services.
 
-**What a pass supports.** The Azure services read refuse connections over TLS versions older than the one the entity
-sets. Which cipher suites they accept, other services and systems outside Azure are not read. Resources outside the
-Azure subscriptions that this connection can read, other resource types, and systems outside Azure are not read.
+**What a pass supports.** A pass supports point 9.2(b). Each minimum TLS setting read meets Nis2.MinimumTlsVersion.
+No connection is attempted to check negotiated versions. The result covers only the Azure resources this connection
+can read. With Reader on one resource group, even a visible subscription can return only part of its inventory.
+Azure Resource Graph errors 401 and 403 skip the test. Other errors, including throttling and timeouts, end it in
+Error.
 
 **Interpretation.** Point 9.2(b) asks that the policy on cryptography establish the protocols to be adopted. The test
 reads that a minimum TLS version is enforced on Azure services: reading that setting as the protocol the policy adopts
@@ -1547,14 +1668,19 @@ Entra roles (`roleManagement/directory/`), and keeps those that cover all roles 
 same set as `MP.NIS2.1047` (`Get-MtRole -CisaHighlyPrivilegedRoles`). For each instance that ended, with the status
 Completed, Applying or Applied (a review that was stopped or reached its end keeps its decisions while Microsoft Entra
 ID applies them), it reads the decisions, and passes when such a review ended with decisions: at least one Approve or
-Deny, made within the last `Nis2.PrivilegedAccessReviewDays` days, by the date of the decision (`reviewedDateTime`). Not
+Deny decision on a privileged role, made within the last `Nis2.PrivilegedAccessReviewDays` days, by the date of the decision (`reviewedDateTime`). Not
 reviewed and Don't know do not count. It fails when no review covers all roles or a privileged role, or none ended with
 a decision in that period. A review covers all roles only when its query names no role definition; when it names one in
 a form the test does not read, the review asks for investigation if its decisions fall in the period. The roles each
 review names are listed. Reviews of role-assignable groups, of Azure roles and of accounts outside Microsoft Entra ID
 are not read.
 
-**What a pass supports.** The assignments of privileged Microsoft Entra roles were reviewed within the entity's period,
+A default decision can count even when no reviewer responded. Reviews limited to service principals do not count.
+A recent decision in `AutoReviewing` or `AutoReviewed` calls for investigation if no other instance qualifies. A
+review limited to eligibility may count and is marked as such. For mixed or all roles, a decision must name a
+privileged role in `resource`. An unreadable role calls for investigation if no recent decision qualifies.
+
+**What a pass supports.** At least one privileged Microsoft Entra role assignment was reviewed within the entity's period,
 and the review keeps its decisions. Not whether every privileged role was in a review, nor the changes made after it.
 Identities and sign-ins outside this Microsoft Entra tenant, such as accounts in another identity provider or directory,
 are not read.
@@ -1569,10 +1695,12 @@ segregation of duties keeps apart. The test first resolves each declared ID agai
 by template ID or by ID, and is skipped with the ID when one is unknown, rather than reading a role that nobody can
 hold. It then reads who holds each role of the pairs, active or eligible, directly or through a role-assignable group,
 eligible members of the group included and owners not, at any scope. It fails when one user holds both roles of a
-declared pair, whatever the scope or the path. It asks for investigation when the eligible assignments or the eligible
-members of a group cannot be read, so that a holder may be missing. It passes otherwise. Service principals are listed
+declared pair, whatever the scope or the path. It asks for investigation when a principal or group could not be found. It passes otherwise. Service principals are listed
 when they hold a role, but a pair is judged on users only. Roles outside the pairs, Azure roles and the roles of other
 applications are not read.
+
+Active users of an eligible group count as holders. A further level of eligibility calls for investigation if no
+conflict was found. Access denied skips the test. A service error stops it.
 
 **What a pass supports.** No user holds two Microsoft Entra roles that the entity declares incompatible, as roles stand
 at the time of the run. Which duties conflict, duties outside Microsoft Entra roles, and the history of assignments are
@@ -1587,19 +1715,19 @@ is the entity's, and reading their separation in Microsoft Entra roles as segreg
 
 The test reads, through Azure Resource Graph, the storage redundancy of Recovery Services vaults and of Backup vaults.
 
-**What the test evaluates.** The entity declares in `Nis2.BackupStorageRedundancy` the least storage redundancy that its
-backup copies need: ZoneRedundant, copies in several availability zones of the region, or GeoRedundant, copies also in
-the paired region. For each Recovery Services vault and each Backup vault, the test reads the redundancy of its storage,
-for a Backup vault that of its `VaultStore` datastore, ordered LocallyRedundant, ZoneRedundant, GeoRedundant.
-GeoRedundant counts as at least ZoneRedundant because it keeps copies in another region; it does not spread the copies
-across the zones of the primary region. A vault passes when its redundancy is the declared one or stronger, and fails
-when it is weaker. It asks for investigation when a vault has no redundancy that the test can read. Where the copies sit
-in the network, the archive tier, the immutability of the vault and backups made with other tools are not read.
+**What the test evaluates.** Azure Resource Graph supplies Recovery Services vaults, Backup vaults, protected items,
+backup instances and their policies. The test lists empty vaults without assessing them and skips when none has a
+visible item. Managed disk snapshots remain outside vault storage. File shares require a vault retention policy and
+Data Protection instances a VaultStore rule to establish vaulted protection. If only operational copies are visible
+or the tier is unclear, investigate. With at least one identified vaulted backup, the vault must match
+Nis2.BackupStorageRedundancy exactly. ZoneRedundant spreads copies across zones. GeoRedundant adds a copy in a
+second region. Neither substitutes for the other. An unreadable redundancy requires investigation.
 
-**What a pass supports.** The Azure backup vaults keep their copies with the storage redundancy the entity sets: in
-several zones, or also in a second region. The distance between the regions, the separation of the copies from the
-network of the system, and other backup tools are not read. Subscriptions that this Azure connection cannot read, and
-backups made with other tools, are not read.
+**What a pass supports.** A pass supports point 4.2.2(c) for vaults with identified vaulted backups. Their storage
+setting matches Nis2.BackupStorageRedundancy. This says nothing about operational copies or other backup tools. The
+result covers only the Azure resources this connection can read. With Reader on one resource group, even a visible
+subscription can return only part of its inventory. Azure Resource Graph errors 401 and 403 skip the test. Other
+errors, including throttling and timeouts, end it in Error.
 
 **Interpretation.** Point 4.2.2(c) asks that backup copies be kept in secure locations far enough from the main site to
 escape a disaster there. The test reads the storage redundancy of the vaults: reading zone or geo redundancy as that
@@ -1620,15 +1748,24 @@ investigation. For an application, a policy counts when it includes the applicat
 exclude it, and includes all users; a policy that targets only some users, or that excludes the Office365 or
 MicrosoftAdminPortals group of apps, which may contain the application, asks for investigation. The policy must be
 enabled and require an authentication strength; with the OR operator, only when the strength is its only grant control.
-A strength counts when every method combination it allows is allowed by the declared strength, so that a stricter
-strength, such as phishing-resistant multifactor authentication for multifactor authentication, also counts. A target
-passes when such a policy exists, and fails when none does. It asks for investigation when the only policy that would
-cover it is in report-only mode. The table names each target by the display name of its application or group. Not read:
-the users a policy excludes, its other conditions, nested groups, the applications inside a group of apps, session
-controls, and the restrictions of a strength to given authenticator models (`combinationConfigurations`).
+A strength must allow only method combinations that the declared strength allows. If the declared strength
+restricts authenticators (`combinationConfigurations`), a different strength with compatible methods needs
+investigation. The test does not compare the permitted models, enumerate apps in a suite or evaluate session
+controls. A target covered only by a report-only policy needs investigation. Only Graph v1.0 can prove
+coverage. Before failing any target, the test looks for additional enabled policies that require an
+authentication strength in Graph beta. It lists these policies for targets that would otherwise fail and asks
+for investigation. The table names each target by the display name of its application or group.
+
+The policy may exclude accounts and groups listed in `EmergencyAccessAccounts` and the two directory
+synchronization roles recognized by Maester. An account given by user principal name is resolved to its object ID.
+A missing account or denied lookup skips the test. Excluding the declared target itself leaves it uncovered.
+
+Other user, group, role or guest exclusions, or conditions that limit sign-ins by risk, location, platform,
+client, flow or filter, call for investigation unless another policy fully covers the target. Coverage only through a
+parent group (read with `transitiveMemberOf`), `Office365` or `MicrosoftAdminPortals` is also inconclusive.
 
 **What a pass supports.** For each class of assets the entity declares, Conditional Access requires at least the
-authentication strength it sets. How the entity classifies its assets, the users the policies cover, and access that
+authentication strength it sets, subject to the admitted exclusions. Asset classification, group membership and access that
 does not go through Microsoft Entra ID are not read. Identities and sign-ins outside this Microsoft Entra tenant, such
 as accounts in another identity provider or directory, are not read.
 
@@ -1647,7 +1784,7 @@ Reading a result:
   password change. `MP.NIS2.1021` asks for investigation, never fails.
 - A skip is not a pass. `MP.NIS2.1008` is skipped with Microsoft's default consent settings, `MP.NIS2.1015` when the
   tenant has no shared mailbox, `MP.NIS2.1025` when the run cannot read the settings of Microsoft Entra ID Protection,
-  `MP.NIS2.1032` when the DNS lookups are not available, `MP.NIS2.1039` when no app registration has a certificate that
+  `MP.NIS2.1032` for some unavailable DNS lookups (see the limits above), `MP.NIS2.1039` when no app registration has a certificate that
   has not expired, and the tests of the pack's own in the cases that [Verification](#verification) lists.
 - Without a connection to Active Directory, Maester reports `MP.NIS2.1019` to `MP.NIS2.1021`, `MP.NIS2.1053` and
   `MP.NIS2.1074` to `MP.NIS2.1076` as Not run (`OptInServiceNotConnected`): neither skipped nor failed.
@@ -1987,6 +2124,33 @@ yet, and the pack wraps it once it leaves preview or the pull request is merged.
 
 ## Verification
 
+### 22 December 2026 · Pack 0.3.2
+
+We ran the pack in read-only mode with delegated access on Maester 3.0.0 and PowerShell 7.7.0. We signed in to
+Microsoft Graph, Exchange Online, Microsoft Purview, Microsoft Teams, SharePoint Online and Azure.
+Active Directory, Azure DevOps and GitHub were outside the scope of this run.
+
+After the first run, we renamed the Azure Resource Graph alias `kind` to `backupType` in the protected items
+query and updated the code that reads it. We added an offline check for reserved aliases. We then submitted
+each distinct Azure query separately and reran tests 1072, 1026, 1040 and 1051. This time we used
+`Connect-Maester` without limiting the commands imported from Exchange Online and Purview. We also called
+`Get-CsTenant` separately. The follow-up did not require SharePoint Online.
+
+On 23 December, we reran test 1051 with Teams and Exchange Online, after fixing our test script.
+
+Four cases still lack live examples from the joint NIS2 and ReCyF checks. These are an Intune `intents`
+profile with its assignments, an Intune device cleanup rule, a simulation automation `runs` entry and
+a member who joined a PIM-managed group through an access package.
+
+On 23 December, we reran 13 of the tests changed since that run, with Maester 3.0.0. The ADMX catalog
+returned English labels by default and a French label when requested. Graph accepted the assignment queries
+for legacy profiles and returned member types with `$select=id`. We also verified that the authentication
+strength response included `combinationConfigurations`. Azure accepted the query that reads `peeringState`.
+The profile-specific requests for `intents` settings and ADMX `definitionValues` with `$expand=definition`,
+and the evaluation of individual peering states, were tested only with simulated responses.
+
+### Earlier versions
+
 The tests were run against a live Microsoft 365 tenant used as a lab: a small tenant with Microsoft 365 Business Premium
 and a Microsoft 365 E5 trial, so with Microsoft Entra ID P2, hybrid through Microsoft Entra Connect. The Active
 Directory tests were run against a lab Active Directory domain on Windows Server, read over LDAPS, with a domain account
@@ -2218,8 +2382,7 @@ New-ManagementRoleAssignment -Role 'View-Only Recipients' -App '<name>'
 ```
 
 `-ObjectId` takes the object ID of the enterprise application, not that of the app registration. Tested with
-View-Only Configuration and View-Only Recipients. With View-Only Configuration alone, `MP.NIS2.1015` ends in error,
-because `Get-EXOMailbox` returns 401.
+View-Only Configuration and View-Only Recipients. A 401 response from `Get-EXOMailbox` skips `MP.NIS2.1015`.
 
 In place of the two Exchange roles, Global Reader also works, as [Connect Maester,
 advanced](https://maester.dev/docs/connect-maester/connect-maester-advanced) describes, with two effects: it gives the
@@ -2257,7 +2420,7 @@ others have not each been checked against it.
 | Test | Check | Microsoft Graph permissions | Licence |
 | --- | --- | --- | --- |
 | `MP.NIS2.1022` | `CIS.M365.3.1.1` | None: it reads Exchange Online. |  |
-| `MP.NIS2.1023` | `CISA.MS.EXO.16.1` or local notifications | LicenseAssignment.Read.All, to read the licences of the tenant (`subscribedSkus`) and know whether Plan 2 is there; the alert policies are read through Security & Compliance PowerShell. | Microsoft Defender for Office 365 Plan 1 |
+| `MP.NIS2.1023` | Local notifications | LicenseAssignment.Read.All, to read the licences of the tenant (`subscribedSkus`) and know whether Plan 2 is there; the alert policies are read through Security & Compliance PowerShell. | Microsoft Defender for Office 365 Plan 1 |
 | `MP.NIS2.1023` | `ORCA.242` | None: it reads Exchange Online and Security & Compliance PowerShell. | Microsoft Defender for Office 365 Plan 1; automated investigation and response, which the alerts start, needs Plan 2 |
 | `MP.NIS2.1024` | `CIS.M365.6.1.1` | None: it reads Exchange Online. |  |
 | `MP.NIS2.1024` | `CIS.M365.6.1.2` | None: it reads Exchange Online. |  |
@@ -2268,7 +2431,7 @@ others have not each been checked against it.
 | `MP.NIS2.1026` | `ORCA.120.1`, `ORCA.120.2`, `ORCA.120.3` | None: it reads Exchange Online. |  |
 | `MP.NIS2.1026` | `CIS.M365.2.4.4` | None: it reads Exchange Online. | Microsoft Defender for Office 365 Plan 2 |
 | `MP.NIS2.1027` | `CIS.M365.4.1` | DeviceManagementConfiguration.Read.All | Microsoft Intune Plan 1 |
-| `MP.NIS2.1028` | `ASD.ISM-1695` | DeviceManagementConfiguration.Read.All | Microsoft Intune Plan 1 |
+| `MP.NIS2.1028` | `ASD.ISM-1695` and the pack’s own reading of ring assignments on Maester 3.0 | DeviceManagementConfiguration.Read.All | Microsoft Intune Plan 1 |
 | `MP.NIS2.1029` | `CIS.M365.5.2.2.3`, `CIS.M365.5.2.2.12` | Policy.Read.All | Microsoft Entra ID P1 |
 | `MP.NIS2.1030` | `CIS.M365.6.5.4`, `CIS.M365.6.5.5` | None: it reads Exchange Online. |  |
 | `MP.NIS2.1031` | `CIS.M365.5.2.2.9`, `CIS.M365.5.2.2.10` | Policy.Read.All | Microsoft Entra ID P1 |
@@ -2285,7 +2448,7 @@ others have not each been checked against it.
 | `MP.NIS2.1040` | `CIS.M365.3.3.1` | None: it reads Security & Compliance PowerShell. |  |
 | `MP.NIS2.1041` | `CIS.M365.3.2.1`, `CIS.M365.3.2.2` | None: it reads Security & Compliance PowerShell. |  |
 | `MP.NIS2.1043` | `MT.1053` | DeviceManagementManagedDevices.Read.All | Microsoft Intune Plan 1 |
-| `MP.NIS2.1049` | `CISA.MS.AAD.4.1` | None in Microsoft Graph: the test and its check read the diagnostic settings of Microsoft Entra ID and their categories through Azure Resource Manager (operations `microsoft.aadiam/diagnosticSettings/read` and `microsoft.aadiam/diagnosticSettingsCategories/read`), at the tenant level of Azure. Reader on a subscription does not give them; the smallest role that does was not established | Microsoft Entra ID P1 |
+| `MP.NIS2.1049` | `CISA.MS.AAD.4.1` for zero or one setting, otherwise the pack | None in Microsoft Graph: the test and its check read the diagnostic settings of Microsoft Entra ID and their categories through Azure Resource Manager (operations `microsoft.aadiam/diagnosticSettings/read` and `microsoft.aadiam/diagnosticSettingsCategories/read`), at the tenant level of Azure. Reader on a subscription does not give them; the smallest role that does was not established | Microsoft Entra ID P1 |
 | `MP.NIS2.1050` | `MT.1100` | None in Microsoft Graph: it reads the diagnostic settings of Microsoft Intune through Azure Resource Manager (operation `Microsoft.Intune/diagnosticSettings/read`), at the tenant level of Azure. Reader on a subscription does not give it; the smallest role that does was not established | Microsoft Intune Plan 1 |
 | `MP.NIS2.1051` | `CIS.M365.8.6.1` | None in Microsoft Graph: it reads Microsoft Teams, through the MicrosoftTeams module, and Exchange Online. App-only was not seen: Microsoft Teams PowerShell takes its rights from a Microsoft Entra role given to the app, as [Application-based authentication in Teams PowerShell Module](https://learn.microsoft.com/microsoftteams/teams-powershell-application-authentication) describes |  |
 | `MP.NIS2.1052` | `MT.1065` | None in Microsoft Graph: it reads Azure, so Maester must connect to Azure with an identity that can read the vaults, such as Reader on their subscriptions |  |
@@ -2298,11 +2461,11 @@ others have not each been checked against it.
 | `MP.NIS2.1058` | `AZDO.1002`, `AZDO.1010` | None in Microsoft Graph: it reads the settings of the Azure DevOps organisation, through the ADOPS module, as a member of the organisation; the audit stream needs a user, not a service principal; the lab ran with an account that administers the organisation, and the least privilege these reads need is not established |  |
 | `MP.NIS2.1074` | `AD-GPOREP-17` and, before the merger, `AD-GPOREP-19` | None in Microsoft Graph: they read the Group Policy objects in Active Directory and their files in SYSVOL, which every authenticated user of the domain can read by default |  |
 | `MP.NIS2.1075` | `AD-SPN-12` | None in Microsoft Graph: it reads the domain and its user accounts in Active Directory |  |
-| `MP.NIS2.1076` | `AD-USER-29` and `AD-DCOMP-02` or local computer check | None in Microsoft Graph: they read the computer and user accounts and the domain controllers in Active Directory |  |
+| `MP.NIS2.1076` | `AD-USER-29` and local computer check | None in Microsoft Graph: they read the computer and user accounts and the domain controllers in Active Directory |  |
 | `MP.NIS2.1044` | Its own queries | ThreatHunting.Read.All | Microsoft Defender for Endpoint Plan 2, or Defender Vulnerability Management |
 | `MP.NIS2.1045` | Its own request | AttackSimulation.Read.All, which Connect-Maester does not ask for: delegated, consent it once for the app that Maester signs in with, such as with `Connect-MgGraph -Scopes ((Get-MtGraphScope) + 'AttackSimulation.Read.All')`; app-only, give it to the app | Microsoft Defender for Office 365 Plan 2 |
 | `MP.NIS2.1046` | Its own requests | AccessReview.Read.All; delegated, Microsoft also asks for a role such as Security Reader | Microsoft Entra ID P2 or Microsoft Entra ID Governance |
-| `MP.NIS2.1047` | Its own requests | AuditLog.Read.All, RoleManagement.Read.Directory, which covers the active and the eligible role assignments, GroupMember.Read.All and Device.Read.All; PrivilegedEligibilitySchedule.Read.AzureADGroup for the eligible members of role-assignable groups, which Connect-Maester does not ask for: without it, the test asks for investigation when such a group holds a role | Microsoft Entra ID P1 |
+| `MP.NIS2.1047` | Its own requests | AuditLog.Read.All, RoleManagement.Read.Directory, which covers the active and the eligible role assignments, GroupMember.Read.All and Device.Read.All; PrivilegedEligibilitySchedule.Read.AzureADGroup for the eligible members of role-assignable groups, which Connect-Maester does not ask for: a refusal skips the test and names this permission | Microsoft Entra ID P1 |
 | `MP.NIS2.1048` | Its own request | DeviceManagementManagedDevices.Read.All | Microsoft Intune Plan 1 |
 | `MP.NIS2.1059` | Its own requests | DeviceManagementConfiguration.Read.All, DeviceManagementManagedDevices.Read.All, Device.Read.All and GroupMember.Read.All; the configuration policies, their settings and the profiles of older types are read through Microsoft Graph beta | Microsoft Intune Plan 1 |
 | `MP.NIS2.1060` | Its own requests | None in Microsoft Graph: it reads Azure Resource Graph with the Reader role on the subscriptions |  |
@@ -2319,7 +2482,7 @@ others have not each been checked against it.
 | `MP.NIS2.1071` | Its own requests | RoleManagement.Read.Directory, GroupMember.Read.All |  |
 | `MP.NIS2.1071` | Eligible members of groups | PrivilegedEligibilitySchedule.Read.AzureADGroup | Microsoft Entra ID P2 |
 | `MP.NIS2.1072` | Its own requests | None in Microsoft Graph: it reads Azure Resource Graph with the Reader role on the subscriptions |  |
-| `MP.NIS2.1073` | Its own requests | Policy.Read.All; Application.Read.All for the service principals (`servicePrincipals`) and GroupMember.Read.All for the groups (`groups`) named in `Nis2.AuthenticationStrengthByClass` | Microsoft Entra ID P1 |
+| `MP.NIS2.1073` | Its own requests | Policy.Read.All; Application.Read.All for the service principals (`servicePrincipals`) and GroupMember.Read.All for the groups (`groups`) named in `Nis2.AuthenticationStrengthByClass`, plus User.Read.All to resolve an emergency access account declared by user principal name | Microsoft Entra ID P1 |
 
 ## Where the data goes
 

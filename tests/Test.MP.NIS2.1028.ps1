@@ -11,17 +11,15 @@
     more than `Nis2.PatchInstallDays` days. Windows workstations in that ring are set to install quality updates,
     security patches included, within the entity's period. Not that devices installed them: the check reads the
     configuration of the ring, not an installation history. Nor the other rings, nor devices updated by Windows
-    Autopatch or another tool, nor other operating systems and software. A ring assigned only through an exclusion
-    is counted as assigned in Maester 3.0.0. The point asks that patches be applied within a reasonable time. The
-    check reads the deferral, deadline and grace period configured in the rings, not the updates installed: reading
-    the configured period in place of the patches applied is ours.
+    Autopatch or another tool, nor other operating systems and software. On Maester 3.0, the pack also checks that
+    at least one ring meeting these conditions has an inclusion assignment.
 
     .LINK
     https://eur-lex.europa.eu/eli/reg_impl/2024/2690/oj
     #>
     [MaesterTest(
         Id = 'MP.NIS2.1028',
-        Title = 'A Windows update ring installs quality updates within the number of days the entity sets (6.6.1(a))',
+        Title = 'A Windows update ring sets an installation period within the time the entity allows (6.6.1(a))',
         Product = 'intune',
         Feature = 'device-configuration',
         Area = 'devices',
@@ -50,5 +48,46 @@
     }
 
     $period = if ($PatchInstallDays -eq 1) { 'one day' } else { "$PatchInstallDays days" }
-    Invoke-MtNis2BuiltInCheck -Id 'ASD.ISM-1695' -Parameter @{ MaximumInstallDelayDays = $PatchInstallDays } -Scope 'Devices that Microsoft Intune does not manage, and systems outside this Microsoft 365 tenant, are not read.' -Reading "A pass supports point 6.6.1(a) for the operating system of Windows workstations: at least one assigned update ring makes them install quality updates within $period."
+    $scope = 'Only the Intune rings that this connection can read are evaluated.'
+    $reading = "A pass supports point 6.6.1(a) for the operating system of Windows workstations. At least one assigned update ring sets a quality update installation period of at most $period. Actual installation is not measured."
+
+    # Maester 3.1 checks for an inclusion assignment in ASD.ISM-1695 itself.
+    $mt = @(Get-Module Maester | Sort-Object Version -Descending)[0]
+    if ($mt -and $mt.Version -ge [version]'3.1.0') {
+        return Invoke-MtNis2BuiltInCheck -Id 'ASD.ISM-1695' -Parameter @{ MaximumInstallDelayDays = $PatchInstallDays } -Scope $scope -Reading $reading
+    }
+    $qualified = $false
+    try {
+        $rings = @(Invoke-MtGraphRequest -RelativeUri "deviceManagement/deviceConfigurations?`$filter=isof('microsoft.graph.windowsUpdateForBusinessConfiguration')&`$expand=assignments" -ApiVersion beta)
+        $withoutInclusion = @(foreach ($ring in $rings) {
+                $deadline = $ring.deadlineForQualityUpdatesInDays
+                if ($ring.qualityUpdatesPaused -eq $true -or $null -eq $deadline) { continue }
+                $total = [int]$ring.qualityUpdatesDeferralPeriodInDays + [int]$deadline + [int]$ring.deadlineGracePeriodInDays
+                if ($total -gt $PatchInstallDays) { continue }
+                $included = @($ring.assignments | Where-Object {
+                        $type = [string]$_.target.'@odata.type'
+                        $type -and $type -notmatch '(^|\.)exclusion'
+                    }).Count -gt 0
+                if ($included) {
+                    $qualified = $true
+                    break
+                }
+                if ($ring.assignments) { [string]$ring.displayName }
+            })
+    } catch {
+        $status = Get-MtNis2HttpStatus -ErrorRecord $_
+        if ($status -in 401, 403) { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Reading the Windows update rings was refused. The test needs DeviceManagementConfiguration.Read.All.' } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
+        return $null
+    }
+    $result = Invoke-MtNis2BuiltInCheck -Id 'ASD.ISM-1695' -Parameter @{ MaximumInstallDelayDays = $PatchInstallDays } -Scope $scope -Reading $reading
+    if ($result -eq $true -and -not $qualified) {
+        $why = 'ASD.ISM-1695 can count a ring assigned only through exclusions. Check the assignments. No ring with a confirmed inclusion meets the declared installation period.'
+        if ($withoutInclusion.Count) {
+            $names = @($withoutInclusion | Select-Object -First 20 | ForEach-Object { Get-MtSafeMarkdown -Text $_ }) -join ', '
+            $why += "`n`nRings within the period without a confirmed inclusion (up to 20) ($names)."
+        }
+        Add-MtTestResultDetail -Result "Built-in check **ASD.ISM-1695** passed. $reading $scope This run requires investigation.`n`n$why" -Investigate
+        return $null
+    }
+    return $result
 }

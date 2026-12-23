@@ -11,7 +11,7 @@
     AdminOnlyAccessPolicy. It skips this check if no policy is enabled. `CIS.M365.2.1.5` passes when Safe Attachments
     for SharePoint, OneDrive and Microsoft Teams is on, Safe Documents is on, and users cannot open a file that Safe
     Documents flags. Email and the files of SharePoint, OneDrive and Teams are protected against malicious software:
-    risky attachment types are filtered, only administrators release quarantined malware, and Safe Attachments and
+    the default policy filters risky attachment types, active malware policies use AdminOnlyAccessPolicy, and Safe Attachments and
     Safe Documents are on. For the attachment filter, only the default anti-malware policy is read. Devices are read
     by `MP.NIS2.1035`.
 
@@ -20,7 +20,7 @@
     #>
     [MaesterTest(
         Id = 'MP.NIS2.1033',
-        Title = 'Exchange Online filters risky attachment types, only administrators release quarantined malware, and Safe Attachments covers SharePoint, OneDrive and Teams (6.9.1)',
+        Title = 'Exchange Online filters risky attachment types, active malware policies use AdminOnlyAccessPolicy, and Safe Attachments covers SharePoint, OneDrive and Teams (6.9.1)',
         Product = 'defender',
         RelatedProduct = ('exchange', 'sharepoint', 'teams'),
         Feature = 'anti-malware',
@@ -38,5 +38,5 @@
     [OutputType([bool])]
     param()
 
-    Invoke-MtNis2BuiltInCheck -Id 'CIS.M365.2.1.2', 'CIS.M365.2.1.5' -LocalCheck (Get-MtNis2ExchangeCheck -Check Quarantine) -Scope 'Systems and services outside this Microsoft 365 tenant are not read.' -Reading 'A pass supports point 6.9.1 for email and collaboration files: risky attachment types are filtered, only administrators release quarantined malware, and Safe Attachments and Safe Documents are on.'
+    Invoke-MtNis2BuiltInCheck -Id 'CIS.M365.2.1.2', 'CIS.M365.2.1.5' -LocalCheck (Get-MtNis2ExchangeCheck -Check Quarantine) -Scope 'Systems and services outside this Microsoft 365 tenant are not read.' -Reading 'A pass supports point 6.9.1 for email and collaboration files: the default policy filters risky attachment types, active malware policies use AdminOnlyAccessPolicy, and Safe Attachments and Safe Documents are on.'
 }

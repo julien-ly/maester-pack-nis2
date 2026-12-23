@@ -26,7 +26,7 @@
     #>
     [MaesterTest(
         Id = 'MP.NIS2.1044',
-        Title = 'No vulnerability rated Critical and published longer ago than the number of days the entity sets is open on onboarded devices (6.10.2(c))',
+        Title = 'No vulnerability rated Critical and published longer ago than the number of days the entity sets is open on assessed devices (6.10.2(c))',
         Product = 'defender',
         Feature = 'exposure-management',
         Area = 'devices',
@@ -64,7 +64,7 @@
         try {
             $assessed = @(Invoke-MtGraphSecurityQuery -Timespan 'P1D' -Query 'DeviceTvmSoftwareInventory | summarize AssessedDeviceCount = dcount(DeviceId)')
         } catch {
-            if ([string]$_ -notmatch $tableError -or [string]$_ -match '(?i)\b(401|403)\b|Forbidden|Unauthorized|Authorization_RequestDenied|privileges') { throw }
+            if ([string]$_ -notmatch $tableError -or (Get-MtNis2HttpStatus -ErrorRecord $_) -in 401, 403 -or [string]$_ -match '\b(401|403)\b|Forbidden|Unauthorized|Authorization_RequestDenied|privileges|Access (is )?denied|does not contain valid permissions|does not have valid roles|InsufficientPermissions') { throw }
             $fallback = $true
             $assessed = @(Invoke-MtGraphSecurityQuery -Timespan 'P1D' -Query 'DeviceTvmSoftwareVulnerabilities | summarize AssessedDeviceCount = dcount(DeviceId)')
         }
@@ -82,9 +82,8 @@ union
 "@
         $rows = @(Invoke-MtGraphSecurityQuery -Timespan 'P1D' -Query $query)
     } catch {
-        $status = $null
-        try { $status = [int]$_.Exception.Response.StatusCode } catch { }
-        if ($status -in 401, 403 -or [string]$_ -match '(?i)\b(401|403)\b|Forbidden|Unauthorized|Authorization_RequestDenied|privileges') { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Running advanced hunting queries was refused: the test needs ThreatHunting.Read.All.'; return $null }
+        $status = Get-MtNis2HttpStatus -ErrorRecord $_
+        if ($status -in 401, 403 -or (-not $status -and [string]$_ -match '\b(401|403)\b|Forbidden|Unauthorized|Authorization_RequestDenied|privileges|Access (is )?denied|does not contain valid permissions|does not have valid roles|InsufficientPermissions')) { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Running advanced hunting queries was refused: the test needs ThreatHunting.Read.All.'; return $null }
         if ([string]$_ -match $tableError) {
             Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "Advanced hunting cannot resolve a table that the test reads: $(Get-MtSafeMarkdown -Text ([string]$_))"
             return $null
@@ -107,7 +106,7 @@ union
     $late = @($rows | Where-Object { $_.Kind -eq 'Late' -and $_.CveId } | Sort-Object { [int]$_.Devices } -Descending)
     $unknown = @($rows | Where-Object { $_.Kind -eq 'Unknown' -and $_.CveId } | Sort-Object { [int]$_.Devices } -Descending)
     $devices = if ($fallback) { Format-MtNis2Count -Count $assessedCount -Singular 'device with at least one vulnerability' -Plural 'devices with at least one vulnerability' } else { Format-MtNis2Count -Count $assessedCount -Singular 'device that Defender Vulnerability Management assessed' -Plural 'devices that Defender Vulnerability Management assessed' }
-    $lead = "A pass supports point 6.10.2(c) for devices onboarded to Microsoft Defender for Endpoint: no vulnerability rated Critical by Microsoft and published more than $period ago is open on them. Devices not onboarded to Microsoft Defender for Endpoint, and systems outside this Microsoft 365 tenant, are not read."
+    $lead = "A pass supports point 6.10.2(c) for devices assessed by Microsoft Defender for Endpoint: no vulnerability rated Critical by Microsoft and published more than $period ago is open on them. Devices without an assessment, and systems outside this Microsoft 365 tenant, are not read."
     $table = "| Vulnerability | Devices | Published (UTC) |`n| --- | --- | --- |`n"
     foreach ($v in @(@($late) + @($unknown) | Select-Object -First 25)) {
         $published = ConvertTo-MtNis2UtcDate -Value $v.Published

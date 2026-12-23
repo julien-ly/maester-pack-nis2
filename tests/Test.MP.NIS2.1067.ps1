@@ -4,25 +4,14 @@
     Reads the tenant as technical evidence for point 6.8.2(c) of the Annex to Implementing Regulation (EU) 2024/2690.
 
     .DESCRIPTION
-    Point 6.8.2(c) asks the relevant entities to keep systems that are critical to the relevant entities operation
-    or to safety in secured zones. The entity declares in Nis2.CriticalResourceTag the tag, as Name=Value, that
-    marks its critical Azure resources. For each tagged resource, the test reads whether it has public network
-    access of its own. A resource passes when its public network access is Disabled, and a virtual machine passes
-    when none of its network interfaces has a public IP address of its own. A resource fails when its network rules
-    allow all networks (networkAcls with the default action Allow), or when a virtual machine has a public IP
-    address. It asks for investigation when public access is limited to selected networks or addresses, which the
-    test cannot compare with the zone the entity means, when the resource is secured by a network security
-    perimeter, whose rules it does not read, when public access is enabled on a type whose firewall rules it does
-    not read, such as Azure SQL, or when the resource type exposes neither setting. Private endpoints are counted
-    and reported, not required. Not read: public load balancers, Application Gateway, Front Door, Azure Bastion and
-    NAT rules that can publish a resource without a public address of its own, the rules of network security
-    perimeters, network security groups, Azure Firewall and the address ranges of a firewall. The Azure resources
-    that the entity tags as critical have no public network access of their own: no public IP address on a virtual
-    machine, and public network access disabled on the other resources. Which resources are critical, the zones
-    inside Azure, what reaches the private endpoints, and what publishes a resource through another service, such as
-    a load balancer or a gateway, are not read. Point 6.8.2(c) asks that critical systems be kept in secured zones.
-    The test reads that tagged resources have no public network access of their own: reading that as a secured zone
-    is ours, and it does not show how the zone is separated inside the network.
+    Nis2.CriticalResourceTag identifies critical Azure resources by Name=Value. Azure Resource Graph supplies
+    their public network settings. Disabled passes and a default rule allowing all networks fails. Other
+    settings, including selected networks and security perimeters, need investigation. For a virtual machine,
+    compare every interface it names with the interfaces and IP configurations returned. A public IP address
+    fails the test. Missing interfaces or incomplete configurations require investigation. Private endpoints are
+    counted. The test excludes indirect exposure through gateways, public load balancers, Front Door, Bastion and
+    NAT rules, as well as security groups, firewall address ranges and perimeter rules. The result covers only
+    the Azure resources this connection can read.
 
     .LINK
     https://eur-lex.europa.eu/eli/reg_impl/2024/2690/oj
@@ -47,7 +36,7 @@
     param(
         # Tag that marks the entity's critical Azure resources, as Name=Value.
         [MaesterParameter(Setting = 'Nis2.CriticalResourceTag')]
-        [ValidatePattern('\A[^=''\x22\\<>%&?/\p{Cc}]{1,512}=[^''\x22\\<>%&?/\p{Cc}]{0,256}\z')]
+        [ValidatePattern('\A[^=''\x22\\<>%&?/\p{Cc}]{1,512}=[^''\x22\\\p{Cc}]{0,256}\z')]
         [string] $CriticalResourceTag
     )
 
@@ -58,17 +47,18 @@
 
     # Name=Value; the parameter's ValidatePattern has already refused quotes and backslashes, so both go into the query as they are.
     $tagName, $tagValue = $CriticalResourceTag.Split('=', 2)
-    $match = "mv-expand bagexpansion=array t = tags | where tostring(t[0]) =~ '$tagName' and tostring(t[1]) =~ '$tagValue'"
+    $match = "mv-expand bagexpansion=array t = tags | where tostring(t[0]) =~ '$tagName' and tostring(t[1]) == '$tagValue'"
     try {
-        $resources = @(Invoke-MtAzureResourceGraphRequest -Query "Resources | $match | project id = tolower(id), name, type = tolower(type), pna = tostring(properties.publicNetworkAccess), acl = tostring(properties.networkAcls.defaultAction), pe = array_length(properties.privateEndpointConnections)")
+        $resources = @(Invoke-MtAzureResourceGraphRequest -Query "Resources | $match | project id = tolower(id), name, type = tolower(type), pna = tostring(properties.publicNetworkAccess), acl = tostring(properties.networkAcls.defaultAction), pe = array_length(properties.privateEndpointConnections), nics = properties.networkProfile.networkInterfaces | order by id asc")
         $vms = @($resources | Where-Object { $_.type -eq 'microsoft.compute/virtualmachines' })
-        $publicVms = @()
+        $nics = @()
         if ($vms.Count -gt 0) {
-            $publicVms = @(Invoke-MtAzureResourceGraphRequest -Query "Resources | where type =~ 'microsoft.network/networkinterfaces' | mv-expand c = properties.ipConfigurations | where isnotempty(c.properties.publicIPAddress.id) | project vm = tolower(tostring(properties.virtualMachine.id))" | ForEach-Object { $_.vm })
+            $nics = @(Invoke-MtAzureResourceGraphRequest -Query "Resources | where type =~ 'microsoft.network/networkinterfaces' | extend vm = tolower(tostring(properties.virtualMachine.id)), total = array_length(properties.ipConfigurations) | mv-expand c = properties.ipConfigurations limit 2000 | summarize pub = countif(isnotempty(tostring(c.properties.publicIPAddress.id))), seen = count(), total = max(total) by id = tolower(id), vm | order by id asc")
         }
     } catch {
-        $why = ([string]$_.Exception.Message -split "`n")[0]; if ($why.Length -gt 300) { $why = $why.Substring(0, 300) + '...' }
-        Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "Azure Resource Graph could not be read: Maester is not connected to Azure, or the query was refused; the connection needs Reader on the subscriptions. The error: $why"
+        $code = Get-MtNis2HttpStatus -ErrorRecord $_
+        if ($code -notin 401, 403) { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_; return $null }
+        Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "Azure Resource Graph denied access ($code). Check the Reader role on the subscriptions."
         return $null
     }
     if ($resources.Count -eq 0) {
@@ -78,7 +68,13 @@
 
     $rows = @(foreach ($r in $resources) {
             $state = if ($r.type -eq 'microsoft.compute/virtualmachines') {
-                if ($r.id -in $publicVms) { 'No: public IP address of its own' } else { 'Yes: no public IP address of its own' }
+                $expected = @($r.nics | ForEach-Object { ([string]$_.id).ToLowerInvariant() } | Where-Object { $_ })
+                $read = @($nics | Where-Object { $_.vm -eq $r.id -or $_.id -in $expected })
+                $missing = @($expected | Where-Object { $_ -notin @($read | ForEach-Object { $_.id }) })
+                if (@($read | Where-Object { [int]$_.pub -gt 0 }).Count -gt 0) { 'No: public IP address of its own' }
+                elseif (@($read | Where-Object { [int]$_.seen -lt [int]$_.total }).Count -gt 0) { 'Check: incomplete network interface' }
+                elseif ($expected.Count -eq 0 -or $missing.Count -gt 0) { 'Check: missing network interface' }
+                else { 'Yes: no public IP address of its own' }
             } elseif ($r.pna -eq 'Disabled') {
                 'Yes: public access Disabled'
             } elseif ($r.pna -eq 'SecuredByPerimeter') {
@@ -95,9 +91,9 @@
             [pscustomobject]@{ Name = [string]$r.name; Type = [string]$r.type; PrivateEndpoints = [int]$r.pe; State = $state }
         })
 
-    $lead = "A pass supports point 6.8.2(c) for the Azure resources tagged with Nis2.CriticalResourceTag: none has public network access of its own. Resources outside the Azure subscriptions that this connection can read, resources without the tag, and systems outside Azure are not read."
+    $lead = "A pass supports point 6.8.2(c) for resources tagged with Nis2.CriticalResourceTag. None shows public network access of its own. It does not cover untagged resources or systems outside Azure. The result covers only the Azure resources this connection can read."
     $table = "| Resource | Type | Private endpoints | Result |`n| --- | --- | --- | --- |`n"
-    foreach ($r in @($rows | Sort-Object State | Select-Object -First 50)) { $table += "| $(Get-MtSafeMarkdown -Text $r.Name) | $($r.Type) | $($r.PrivateEndpoints) | $($r.State) |`n" }
+    foreach ($r in @($rows | Sort-Object { if ($_.State -like 'No:*') { 0 } elseif ($_.State -like 'Check*') { 1 } else { 2 } }, State | Select-Object -First 50)) { $table += "| $(Get-MtSafeMarkdown -Text $r.Name) | $($r.Type) | $($r.PrivateEndpoints) | $($r.State) |`n" }
     if (@($rows | Where-Object { $_.State -like 'No:*' }).Count -gt 0) {
         Add-MtTestResultDetail -Result "$lead This run is not a pass.`n`nAt least one tagged resource has public network access of its own (50 at most below).`n`n$table"
         return $false

@@ -1,6 +1,6 @@
 Point 9.2(c) of the Annex to Commission Implementing Regulation (EU) 2024/2690 asks that the relevant entities establish in their cryptography policy their approach to key management, including activation and deactivation dates, so that keys can only be used for a set period.
 
-This test runs one built-in check, [MT.1198](https://maester.dev/docs/tests/MT.1198), which reads the certificates (`keyCredentials`) of every app registration and lists those whose validity period is longer than `Nis2.AppCertificateValidityDays` days; expired certificates are not listed, and with no certificate the check passes.
+This test runs one built-in check, [MT.1198](https://maester.dev/docs/tests/MT.1198), which reads the certificates (`keyCredentials`) of every app registration and lists those whose validity period is longer than `Nis2.AppCertificateValidityDays` days; expired certificates are not listed, and the pack skips the test if there are no certificates.
 
 The test takes the verdict of the check: it is skipped when the check does not reach a verdict, such as for a missing licence or connection, and ends in error when the check does. The Regulation sets no value: the test passes the value of `Nis2.AppCertificateValidityDays` to the check as `MaximumValidityDays`, from 1 to 3650, and is skipped when it gets no value.
 

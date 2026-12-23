@@ -11,7 +11,7 @@
     nobody can hold. It then reads who holds each role of the pairs, active or eligible, directly or through a
     role-assignable group, eligible members of the group included and owners not, at any scope. It fails when one
     user holds both roles of a declared pair, whatever the scope or the path. It asks for investigation when the
-    eligible assignments or the eligible members of a group cannot be read, so that a holder may be missing. It
+    holder list is incomplete because a principal or group is missing or eligibility extends further. It
     passes otherwise. Service principals are listed when they hold a role, but a pair is judged on users only. Roles
     outside the pairs, Azure roles and the roles of other applications are not read. No user holds two Microsoft
     Entra roles that the entity declares incompatible, as roles stand at the time of the run. Which duties conflict,
@@ -58,7 +58,7 @@
         return $null
     }
     $roleIds = @($pairs | ForEach-Object { $_ } | Sort-Object -Unique)
-    $unread = $false
+    $gaps = [System.Collections.Generic.List[string]]::new()
     try {
         # Each declared ID is resolved against the role definitions, by template ID or by ID: an unknown ID is skipped, not read as a role nobody holds.
         $names = @{}; $resolved = @{}
@@ -82,33 +82,20 @@
         $principals = @{}
         foreach ($roleId in $roleIds) {
             $holders[$roleId] = @{}
-            $filter = "roleDefinitionId eq '$($resolved[$roleId])'"
-            $assignments = @()
-            try {
-                $assignments += @(Invoke-MtGraphRequest -RelativeUri 'roleManagement/directory/roleAssignmentScheduleInstances' -Filter $filter -QueryParameters @{ '$expand' = 'principal' })
-                $assignments += @(Invoke-MtGraphRequest -RelativeUri 'roleManagement/directory/roleEligibilityScheduleInstances' -Filter $filter -QueryParameters @{ '$expand' = 'principal' })
-            } catch {
-                if ([string]$_ -notmatch 'AadPremiumLicenseRequired') { $unread = $true }
-                $assignments = @(Invoke-MtGraphRequest -RelativeUri 'roleManagement/directory/roleAssignments' -Filter $filter -QueryParameters @{ '$expand' = 'principal' })
+            $read = Get-MtNis2RoleHolder -RoleId $resolved[$roleId]
+            if ($read.Denied) {
+                Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "Reading role holders requires $($read.Denied) and an appropriate directory role for delegated access."
+                return $null
             }
-            foreach ($principal in @($assignments | ForEach-Object { $_.principal } | Where-Object { $_ } | Sort-Object id -Unique)) {
-                $members = @()
-                if ([string]$principal.'@odata.type' -eq '#microsoft.graph.group') {
-                    $members = @(Get-MtGroupMember -GroupId $principal.id)
-                    try {
-                        $members += @(Invoke-MtGraphRequest -RelativeUri 'identityGovernance/privilegedAccess/group/eligibilityScheduleInstances' -Filter "groupId eq '$($principal.id)'" -QueryParameters @{ '$expand' = 'principal' } | Where-Object { [string]$_.accessId -eq 'member' } | ForEach-Object { $_.principal })
-                    } catch { $unread = $true }
-                } else { $members = @($principal) }
-                foreach ($m in @($members | Where-Object { $_ -and $_.id })) {
-                    $holders[$roleId][[string]$m.id] = $true
-                    $principals[[string]$m.id] = $m
-                }
+            $gaps.AddRange($read.Gaps)
+            foreach ($m in $read.Holders) {
+                $holders[$roleId][[string]$m.id] = $true
+                $principals[[string]$m.id] = $m
             }
         }
     } catch {
-        $status = $null
-        try { $status = [int]$_.Exception.Response.StatusCode } catch { }
-        if ($status -in 401, 403 -or [string]$_ -match '(?i)\b(401|403)\b|Forbidden|Unauthorized|Authorization_RequestDenied|privileges') { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Reading the roles and their holders needs the Microsoft Graph permissions RoleManagement.Read.Directory and GroupMember.Read.All.' } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
+        $status = Get-MtNis2HttpStatus -ErrorRecord $_
+        if ($status -in 401, 403) { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Reading the roles and their holders needs the Microsoft Graph permissions RoleManagement.Read.Directory and GroupMember.Read.All.' } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
         return $null
     }
 
@@ -116,7 +103,7 @@
             foreach ($id in @($holders[$pair[0]].Keys | Where-Object { $holders[$pair[1]].ContainsKey($_) })) {
                 $m = $principals[$id]
                 $isUser = [string]$m.'@odata.type' -ne '#microsoft.graph.servicePrincipal' -and [string]$m.'@odata.type' -ne '#microsoft.graph.group'
-                $who = if ($m.userPrincipalName) { [string]$m.userPrincipalName } else { [string]$m.displayName }
+                $who = if ($m.userPrincipalName) { [string]$m.userPrincipalName } elseif ($m.displayName) { [string]$m.displayName } else { [string]$m.id }
                 [pscustomobject]@{
                     Principal = $who
                     Pair      = "$(if ($names[$pair[0]]) { $names[$pair[0]] } else { $pair[0] }) and $(if ($names[$pair[1]]) { $names[$pair[1]] } else { $pair[1] })"
@@ -127,14 +114,15 @@
 
     $lead = "A pass supports point 1.2.5 for Microsoft Entra roles: no user holds both roles of a pair in Nis2.IncompatibleRoles, active or eligible. Identities and sign-ins outside this Microsoft Entra tenant, such as accounts in another identity provider or directory, are not read."
     $facts = "Declared: $(Format-MtNis2Count -Count $pairs.Count -Singular 'pair' -Plural 'pairs') of roles."
+    if ($gaps.Count) { $facts += " Not read: $(@($gaps | Select-Object -First 10) -join ', ')." }
     $table = "| Principal | Roles | Result |`n| --- | --- | --- |`n"
-    foreach ($r in @($rows | Sort-Object Result | Select-Object -First 50)) { $table += "| $(Get-MtSafeMarkdown -Text $r.Principal) | $(Get-MtSafeMarkdown -Text $r.Pair) | $($r.Result) |`n" }
+    foreach ($r in @($rows | Sort-Object { if ($_.Result -like 'No:*') { 0 } else { 1 } }, Result | Select-Object -First 50)) { $table += "| $(Get-MtSafeMarkdown -Text $r.Principal) | $(Get-MtSafeMarkdown -Text $r.Pair) | $($r.Result) |`n" }
     if (@($rows | Where-Object { $_.Result -like 'No:*' }).Count -gt 0) {
         Add-MtTestResultDetail -Result "$lead This run is not a pass.`n`nAt least one user holds both roles of a declared pair (50 at most below).`n`n$facts`n`n$table"
         return $false
     }
-    if ($unread) {
-        Add-MtTestResultDetail -Result "$lead This run is not a pass yet.`n`nEligible assignments, or the eligible members of a group, could not be read: a holder may be missing. Check that the tenant has Microsoft Entra ID P2 and that the connection has PrivilegedEligibilitySchedule.Read.AzureADGroup.`n`n$facts" -Investigate
+    if ($gaps.Count) {
+        Add-MtTestResultDetail -Result "$lead This run is not a pass yet.`n`nSome role holders could not be identified.`n`n$facts" -Investigate
         return $null
     }
     $listed = if ($rows.Count -gt 0) { "`n`n$table" } else { '' }

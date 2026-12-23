@@ -40,5 +40,5 @@
     [OutputType([bool])]
     param()
 
-    Invoke-MtNis2BuiltInCheck -Id 'CIS.M365.2.1.8', 'CIS.M365.2.1.9', 'CIS.M365.2.1.10' -Scope 'The checks cover the accepted domains of this Microsoft 365 tenant.' -Reading 'A pass supports point 6.7.2(k) for the deployment of SPF, DKIM and DMARC. For sending domains, CIS v7 requires both aggregate and forensic DMARC report addresses. CIS v8 requires an aggregate report address and makes the forensic address optional.'
+    Invoke-MtNis2BuiltInCheck -Id 'CIS.M365.2.1.8', 'CIS.M365.2.1.9', 'CIS.M365.2.1.10' -Scope 'The checks cover the accepted domains of this Microsoft 365 tenant.' -Reading 'A pass supports point 6.7.2(k) for the deployment of SPF, DKIM and DMARC. For sending domains, CIS v7 requires both aggregate and forensic DMARC report addresses. CIS v8 requires an aggregate report address and makes the forensic address optional. When Maester supports ParkedDomains, the checks require restrictive SPF, no DKIM records on either selector and DMARC reject for listed domains within their scope. DNS failures can look like missing records. Check the resolver before changing records, especially after a DKIM timeout. On Linux and macOS a server failure can leave an empty answer. Maester 3.1 retries some DMARC lookups.'
 }

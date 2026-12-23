@@ -14,11 +14,12 @@
     grant access only with that agreement. It passes when one of them is enabled, applies to all users and all
     resources, has no condition that narrows it, such as platforms, locations, client apps, risk levels, a device
     filter or an application filter, and requires the agreement together with any other control, so that no other
-    control can stand in for it; an exclusion is accepted only for the emergency access accounts of Maester's
+    control can stand in for it; an exclusion is accepted only for the emergency access accounts and groups of Maester's
     EmergencyAccessAccounts setting, an account declared by its user principal name being resolved to its object ID
-    (a name that matches no user, or a refused read of it, skips the test), and for the Directory Synchronization
-    Accounts role, which Microsoft recommends excluding for the Microsoft Entra Connect account. It fails when no
-    enabled policy requires the agreement, policies in report-only mode included. It asks for investigation when the
+    (a name that matches no user, or a refused read of it, skips the test), and for the two directory
+    synchronization role IDs recognized by Maester. Only a v1.0 policy can prove the requirement. Before a failure,
+    the test checks Graph beta for additional enabled policies naming the agreement. These call for investigation.
+    It also asks for investigation when the
     only policies that require it exclude other users, groups, roles or guests, narrow the sign-ins they apply to,
     or offer the agreement as one choice among other controls. The pass names the exclusions it admitted. It
     reports, without judging them, the number of users who accepted the agreement, whether users must accept it
@@ -29,7 +30,7 @@
     agreement and the list of its acceptances. Without them, delegated or app-only, the agreement and its
     acceptances are reported as not read, and the verdict comes from the policies alone. The users who sign in to
     the tenant, guests included, have to accept the agreement that the entity declares before reaching any resource,
-    except the emergency access accounts and the Directory Synchronization Accounts role when the policy excludes
+    except emergency access accounts, groups and directory synchronization roles when the policy excludes
     them. What the agreement says, whether it presents the whole policy, and the employees, suppliers and service
     providers who never sign in to the tenant are not read. Point 1.1.1(f) asks that the policy be communicated to
     and acknowledged by relevant employees and interested external parties, and point 10.1.1 that employees,
@@ -81,19 +82,18 @@
     # The agreement: not found is a reason to skip; access denied leaves the policies to decide.
     $agreement = $null
     try {
-        $agreement = Invoke-MtGraphRequest -RelativeUri "identityGovernance/termsOfUse/agreements/$agreementId" -Select 'id', 'displayName', 'userReacceptRequiredFrequency', 'termsExpiration' -DisableCache
+        $agreement = Invoke-MtGraphRequest -RelativeUri "identityGovernance/termsOfUse/agreements/$agreementId" -Select 'id', 'displayName', 'userReacceptRequiredFrequency', 'termsExpiration'
         if (-not $agreement) {
             Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "Nis2.SecurityPolicyAgreementId: no terms of use agreement has the object ID $agreementId."
             return $null
         }
     } catch {
-        $status = $null
-        try { $status = [int]$_.Exception.Response.StatusCode } catch { }
-        if ($status -eq 404 -or [string]$_ -match '(?i)\b404\b|NotFound') {
+        $status = Get-MtNis2HttpStatus -ErrorRecord $_
+        if ($status -eq 404) {
             Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "Nis2.SecurityPolicyAgreementId: no terms of use agreement has the object ID $agreementId."
             return $null
         }
-        if ($status -in 401, 403 -or [string]$_ -match '(?i)\b(401|403)\b|Forbidden|Unauthorized|Authorization_RequestDenied|privileges') {
+        if ($status -in 401, 403) {
             $notes += 'The agreement could not be read (access denied): the result comes from the policies that name its ID.'
         } else {
             Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_
@@ -102,26 +102,26 @@
     }
 
     try {
-        $policies = @(Invoke-MtGraphRequest -RelativeUri 'identity/conditionalAccess/policies' |
+        $v1Policies = @(Invoke-MtGraphRequest -RelativeUri 'identity/conditionalAccess/policies')
+        $policies = @($v1Policies |
                 Where-Object { @($_.grantControls.termsOfUse | ForEach-Object { ([string]$_).ToLowerInvariant() }) -contains $agreementId })
     } catch {
-        $status = $null
-        try { $status = [int]$_.Exception.Response.StatusCode } catch { }
-        if ($status -in 401, 403 -or [string]$_ -match '(?i)\b(401|403)\b|Forbidden|Unauthorized|Authorization_RequestDenied|privileges') { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Reading the Conditional Access policies was refused: the test needs Policy.Read.All.' } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
+        $status = Get-MtNis2HttpStatus -ErrorRecord $_
+        if ($status -in 401, 403) { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Reading the Conditional Access policies was refused: the test needs Policy.Read.All.' } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
         return $null
     }
 
     # Acceptances: read when the connection allows it, reported and not judged.
     $accepted = $null
     try {
-        $acceptances = @(Invoke-MtGraphRequest -RelativeUri "identityGovernance/termsOfUse/agreements/$agreementId/acceptances" -Select 'userId', 'state' -DisableCache)
+        $acceptances = @(Invoke-MtGraphRequest -RelativeUri "identityGovernance/termsOfUse/agreements/$agreementId/acceptances" -Select 'userId', 'state')
         $accepted = @($acceptances | Where-Object { [string]$_.state -eq 'accepted' } | ForEach-Object { [string]$_.userId } | Select-Object -Unique).Count
     } catch {
         $notes += 'The acceptances could not be read with this connection.'
     }
 
     # Policies exclude object IDs: an emergency account declared by its user principal name is resolved to its ID.
-    $denied = $false; $unknownUpn = @()
+    $denied = $false; $unknownUpn = @(); $transient = $null
     $emergency = @(foreach ($entry in @($EmergencyAccessAccounts | Where-Object { $_ })) {
             if ($entry.Id) { ([string]$entry.Id).ToLowerInvariant() }
             elseif ($entry.UserPrincipalName) {
@@ -129,12 +129,17 @@
                     $u = Invoke-MtGraphRequest -RelativeUri "users/$([uri]::EscapeDataString([string]$entry.UserPrincipalName))" -Select 'id'
                     if ($u.id) { ([string]$u.id).ToLowerInvariant() } else { $unknownUpn += [string]$entry.UserPrincipalName }
                 } catch {
-                    if ([string]$_ -match '(?i)\b(401|403)\b|Forbidden|Unauthorized|Authorization_RequestDenied|privileges') { $denied = $true }
-                    elseif ([string]$_ -match '(?i)\b404\b|NotFound|Request_ResourceNotFound|does not exist') { $unknownUpn += [string]$entry.UserPrincipalName }
-                    else { $notes += "The emergency access account $([string]$entry.UserPrincipalName) could not be resolved to its object ID: an exclusion of it counts as any other." }
+                    $status = Get-MtNis2HttpStatus -ErrorRecord $_
+                    if ($status -in 401, 403) { $denied = $true }
+                    elseif ($status -eq 404) { $unknownUpn += [string]$entry.UserPrincipalName }
+                    else { $transient = $_ }
                 }
             }
         })
+    if ($transient) {
+        Add-MtTestResultDetail -SkippedBecause Error -SkippedError $transient
+        return $null
+    }
     if ($denied) {
         Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Resolving an emergency access account declared by its user principal name was refused: the test needs User.Read.All.'
         return $null
@@ -145,6 +150,7 @@
     }
     $admitted = [System.Collections.Generic.List[string]]::new()
 
+    $syncRoleIds = @('d29b2b05-8046-44ba-8758-1e26182fcf32', 'a92aed5d-d78a-4d16-b381-09adb37eb3b0')
     $rows = @(foreach ($p in $policies) {
             $users = $p.conditions.users
             $apps = $p.conditions.applications
@@ -154,20 +160,20 @@
             if (@($apps.includeApplications) -notcontains 'All' -or @($apps.excludeApplications | Where-Object { $_ }).Count -gt 0) { $why += 'not all resources' }
             $excludedUsers = @($users.excludeUsers | Where-Object { $_ -and ([string]$_).ToLowerInvariant() -notin $emergency })
             $excludedGroups = @($users.excludeGroups | Where-Object { $_ -and ([string]$_).ToLowerInvariant() -notin $emergency })
-            # Microsoft recommends excluding the Directory Synchronization Accounts role, held by the Microsoft Entra Connect account.
-            $excludedRoles = @($users.excludeRoles | Where-Object { $_ -and ([string]$_).ToLowerInvariant() -ne 'd29b2b05-8046-44ba-8758-1e26182fcf32' })
-            $kept = @(@($users.excludeUsers) + @($users.excludeGroups) | Where-Object { $_ -and ([string]$_).ToLowerInvariant() -in $emergency }).Count
-            $sync = @($users.excludeRoles | Where-Object { $_ -and ([string]$_).ToLowerInvariant() -eq 'd29b2b05-8046-44ba-8758-1e26182fcf32' }).Count -gt 0
+            $excludedRoles = @($users.excludeRoles | Where-Object { $_ -and ([string]$_).ToLowerInvariant() -notin $syncRoleIds })
+            $keptUsers = @(@($users.excludeUsers) | Where-Object { $_ -and ([string]$_).ToLowerInvariant() -in $emergency }).Count
+            $keptGroups = @(@($users.excludeGroups) | Where-Object { $_ -and ([string]$_).ToLowerInvariant() -in $emergency }).Count
+            $sync = @($users.excludeRoles | Where-Object { $_ -and ([string]$_).ToLowerInvariant() -in $syncRoleIds }).Count -gt 0
             if ($excludedUsers.Count -gt 0 -or $excludedGroups.Count -gt 0 -or $excludedRoles.Count -gt 0) { $why += 'excludes users, groups or roles' }
             if ($users.excludeGuestsOrExternalUsers) { $why += 'excludes guests or external users' }
             $c = $p.conditions
             $platforms = $c.platforms -and (@($c.platforms.includePlatforms) -notcontains 'all' -or @($c.platforms.excludePlatforms | Where-Object { $_ }).Count -gt 0)
             $locations = $c.locations -and (@($c.locations.includeLocations) -notcontains 'All' -or @($c.locations.excludeLocations | Where-Object { $_ }).Count -gt 0)
             $clients = @($c.clientAppTypes | Where-Object { $_ }).Count -gt 0 -and @($c.clientAppTypes) -notcontains 'all'
-            $risk = @(@($c.signInRiskLevels) + @($c.userRiskLevels) + @($c.servicePrincipalRiskLevels) | Where-Object { $_ }).Count -gt 0 -or [string]$c.insiderRiskLevels
+            $risk = @(@($c.signInRiskLevels) + @($c.userRiskLevels) + @($c.servicePrincipalRiskLevels) | Where-Object { $_ }).Count -gt 0 -or [string]$c.insiderRiskLevels -notin '', 'none'
             $device = $c.devices -and [string]$c.devices.deviceFilter.rule
             $appFilter = $apps.applicationFilter -and [string]$apps.applicationFilter.rule
-            $flows = $c.authenticationFlows -and [string]$c.authenticationFlows.transferMethods
+            $flows = $c.authenticationFlows -and [string]$c.authenticationFlows.transferMethods -notin '', 'none'
             if ($platforms -or $locations -or $clients -or $risk -or $device -or $flows -or $appFilter) { $why += 'a condition narrows it' }
             $controls = @($grant.builtInControls | Where-Object { $_ }).Count + @($grant.customAuthenticationFactors | Where-Object { $_ }).Count + @($grant.termsOfUse | Where-Object { $_ }).Count + $(if ($grant.authenticationStrength) { 1 } else { 0 })
             if ([string]$grant.operator -ne 'AND' -and $controls -gt 1) { $why += 'one choice among other controls' }
@@ -177,7 +183,8 @@
                 State = $state
                 Why   = $why
                 Full  = ($state -eq 'enabled' -and $why.Count -eq 0)
-                Kept  = $kept
+                KeptUsers = $keptUsers
+                KeptGroups = $keptGroups
                 Sync  = $sync
             }
         })
@@ -192,16 +199,39 @@
     foreach ($r in $rows) { $table += "| $(Get-MtSafeMarkdown -Text $r.Name) | $($r.State) | $(if ($r.Why) { $r.Why -join ', ' } elseif ($r.State -ne 'enabled') { 'not enabled' } else { 'nothing' }) |`n" }
 
     if (@($rows | Where-Object { $_.Full }).Count -gt 0) {
-        $best = @($rows | Where-Object { $_.Full } | Sort-Object { $_.Kept + [int]$_.Sync })[0]
+        $best = @($rows | Where-Object { $_.Full } | Sort-Object { $_.KeptUsers + $_.KeptGroups + [int]$_.Sync })[0]
         $left = @()
-        if ($best.Kept -gt 0) { $left += "$(Format-MtNis2Count -Count $best.Kept -Singular 'emergency access account' -Plural 'emergency access accounts') from Maester's configuration" }
-        if ($best.Sync) { $left += 'the Directory Synchronization Accounts role' }
+        if ($best.KeptUsers -gt 0) { $left += "$(Format-MtNis2Count -Count $best.KeptUsers -Singular 'emergency access account' -Plural 'emergency access accounts') from Maester's configuration" }
+        if ($best.KeptGroups -gt 0) { $left += "$(Format-MtNis2Count -Count $best.KeptGroups -Singular 'emergency access group' -Plural 'emergency access groups') from Maester's configuration" }
+        if ($best.Sync) { $left += 'the excluded synchronization roles' }
         $scopeText = if ($left) { "every user except $($left -join ' and ')" } else { 'every user' }
         Add-MtTestResultDetail -Result "$lead`n`nWell done. An enabled policy requires the agreement of $scopeText, on every resource.`n`n$facts`n`n$table"
         return $true
     }
     if (@($rows | Where-Object { $_.State -eq 'enabled' }).Count -gt 0) {
         Add-MtTestResultDetail -Result "$lead This run is not a pass yet.`n`nThe enabled policies that require the agreement leave some users or sign-ins out (below).`n`n$facts`n`n$table" -Investigate
+        return $null
+    }
+    # Microsoft Q&A reports that v1.0 can omit policies using preview settings. The API reference does not document this.
+    try {
+        $v1Ids = @($v1Policies | ForEach-Object { [string]$_.id })
+        $beta = if ((Get-Command Get-MtConditionalAccessPolicy).Parameters.ContainsKey('StandaloneOnly')) {
+            Get-MtConditionalAccessPolicy -StandaloneOnly -ErrorAction Stop
+        } else {
+            Get-MtConditionalAccessPolicy -ErrorAction Stop
+        }
+        $preview = @($beta | Where-Object {
+                $_.state -eq 'enabled' -and $_.id -and $_.id -notin $v1Ids -and @($_.grantControls.termsOfUse) -contains $agreementId
+            } | ForEach-Object { [string]$_.displayName })
+    } catch {
+        if ((Get-MtNis2HttpStatus -ErrorRecord $_) -in 401, 403) {
+            Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Reading the beta Conditional Access policies was refused. The test needs Policy.Read.All.'
+        } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
+        return $null
+    }
+    if ($preview.Count) {
+        $names = Get-MtSafeMarkdown -Text ($preview -join ', ')
+        Add-MtTestResultDetail -Result "$lead This run needs investigation.`n`nAn enabled policy naming this agreement appears only in Graph beta. Check its scope and grant controls. Policies to review: $names.`n`n$facts" -Investigate
         return $null
     }
     $why = if ($rows.Count -eq 0) { 'No Conditional Access policy requires the agreement.' } else { "No enabled Conditional Access policy requires the agreement.`n`n$table" }

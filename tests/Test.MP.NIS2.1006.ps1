@@ -36,5 +36,5 @@
     [OutputType([bool])]
     param()
 
-    Invoke-MtNis2BuiltInCheck -Id 'CIS.M365.5.2.2.2' -Reading 'A pass supports point 11.7.1 for sign-ins to Microsoft Entra cloud apps: an enabled Conditional Access policy requires multifactor authentication, or an authentication strength, for all users and all cloud apps. Not evaluated: the users, groups and guest or external user types that the policy excludes, an application filter, and the methods a custom authentication strength allows.'
+    Invoke-MtNis2BuiltInCheck -Id 'CIS.M365.5.2.2.2' -Reading 'A pass supports point 11.7.1 for sign-ins to Microsoft Entra cloud apps: an enabled Conditional Access policy requires multifactor authentication, or an authentication strength, for all users and all cloud apps, with an allowed exception for Microsoft Rights Management Services. Not evaluated: the users, groups and guest or external user types that the policy excludes, an application filter, and the methods a custom authentication strength allows.'
 }

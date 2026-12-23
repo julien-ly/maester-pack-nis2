@@ -6,6 +6,8 @@ This test runs the built-in check [AD-PWDPOL-05](https://maester.dev/docs/tests/
 
 **What a fail means.** The default domain password policy stores passwords using reversible encryption. Read the check's own result under **What Maester found**.
 
+The pack reads the domain object first. An empty result cannot establish why the read failed and skips this test.
+
 #### Remediation action
 
 Turn off Store passwords using reversible encryption in the default domain password policy, after checking the applications that need it. See the remediation of [AD-PWDPOL-05](https://maester.dev/docs/tests/AD-PWDPOL-05).

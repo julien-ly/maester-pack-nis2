@@ -4,7 +4,7 @@
   "Guid": "22112a39-ef70-4276-a41f-eb3f1fcfd6d9",
   "Name": "NIS2 Implementing Regulation (EU) 2024/2690, technical evidence",
   "Description": "Maps Maester checks and its own reads to the 13 sections of the Annex, Microsoft side: 70 of 324 entries have a test. A result is technical evidence for the points its test names; it never says that an organisation complies. Some need more than Graph. Not made by the European Commission or ENISA.",
-  "Version": "0.3.1",
+  "Version": "0.3.2",
   "Publisher": "julien-ly",
   "License": "MIT",
   "Homepage": "https://github.com/julien-ly/maester-pack-nis2",
@@ -121,7 +121,7 @@
     },
     "Nis2.MinimumTlsVersion": {
       "Type": "string",
-      "Description": "Oldest TLS version that the Azure services of the entity may accept (9.2(b)), 1.2 or 1.3. MP.NIS2.1069 is skipped when it gets no value."
+      "Description": "Required minimum TLS setting for Azure services (9.2(b)), 1.2 or 1.3. MP.NIS2.1069 is skipped when it gets no value."
     },
     "Nis2.PrivilegedAccessReviewDays": {
       "Type": "int",
@@ -133,7 +133,7 @@
     },
     "Nis2.BackupStorageRedundancy": {
       "Type": "string",
-      "Description": "Least storage redundancy that the backup copies of the entity need (4.2.2(c)), ZoneRedundant or GeoRedundant. MP.NIS2.1072 is skipped when it gets no value."
+      "Description": "Required storage redundancy that the backup copies of the entity need (4.2.2(c)), ZoneRedundant or GeoRedundant. MP.NIS2.1072 is skipped when it gets no value."
     },
     "Nis2.AuthenticationStrengthByClass": {
       "Type": "string[]",

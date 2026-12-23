@@ -4,32 +4,21 @@
     Reads the tenant as technical evidence for point 4.2.2(f) of the Annex to Implementing Regulation (EU) 2024/2690.
 
     .DESCRIPTION
-    Point 4.2.2(f) asks the relevant entities to lay down backup plans which include retention periods based on
-    business and regulatory requirements. The entity declares in Nis2.BackupRetentionDays the minimum retention, in
-    days, that its backup policies configure. The test reads the backup policies of the Recovery Services vaults
-    that Azure Resource Graph returns, and judges only those that protect at least one item, read on the protected
-    items that are not stopped. For each, it takes the configured retention: the longest retention among the daily,
-    weekly, monthly and yearly schedules that the policy sets, in days (a week counts 7, a month 30, a year 365),
-    and shows the retention of each schedule; for a workload policy, such as SQL Server in a virtual machine, it
-    reads the full backups, and reports the log backups without judging them. It fails when the configured retention
-    of a policy in use is shorter than declared, asks for investigation when the retention of a policy in use cannot
-    be read, and passes otherwise. Policies that protect nothing are listed and not judged. The oldest recovery
-    point that a vault actually holds is not read: a policy changed recently, or an item protected recently, may not
-    have points that far back yet. Snapshot retention for instant restore and archive tiering are not read. The
-    configured retention of every Azure Backup policy that protects an item keeps recovery points at least as far
-    back as the entity declares, a month counted as 30 days and a year as 365; between the points of the longest
-    schedule, fewer points are kept. Which items should be backed up (point 4.2.1, read by MP.NIS2.1060) and the
-    requirements behind the period are not read. Point 4.2.2(f) asks that backup plans include retention periods
-    based on business and regulatory requirements. The test reads the retention set in Azure Backup against the
-    period the entity declares: reading that setting as the period of the plan is ours, and the requirements behind
-    the period remain the entity's.
+    Azure Resource Graph identifies policies in use from protected items, excluding ProtectionStopped,
+    ProtectionPaused and BackupsSuspended. Compare the shortest daily, weekly, monthly or yearly retention with
+    Nis2.BackupRetentionDays. Each year or group of 12 months counts as 365 days, each remaining month as 30 days
+    and each week as seven days. The test fails for any shorter schedule. Otherwise a missing policy ID, an
+    unreadable policy or an unreadable duration (shown as ?) requires investigation. Policies without items do
+    not count. VM workloads such as SQL Server use full backup schedules only. Actual recovery point dates,
+    instant restore snapshots and archive storage remain outside this check. The result covers only the Azure
+    resources this connection can read.
 
     .LINK
     https://eur-lex.europa.eu/eli/reg_impl/2024/2690/oj
     #>
     [MaesterTest(
         Id = 'MP.NIS2.1064',
-        Title = 'Every Azure Backup policy in use configures a retention at least as long as the number of days the entity sets (4.2.2(f))',
+        Title = 'Each Azure Backup schedule in use keeps recovery points for at least the declared number of days (4.2.2(f))',
         Product = 'azure',
         Feature = 'backup',
         Area = 'data-protection',
@@ -58,56 +47,72 @@
 
     $period = if ($BackupRetentionDays -eq 1) { '1 day' } else { "$BackupRetentionDays days" }
     try {
-        $policies = @(Invoke-MtAzureResourceGraphRequest -Query "RecoveryServicesResources | where type =~ 'microsoft.recoveryservices/vaults/backuppolicies' | project id = tolower(id), name, vault = tostring(split(id, '/')[8]), properties")
+        $policies = @(Invoke-MtAzureResourceGraphRequest -Query "RecoveryServicesResources | where type =~ 'microsoft.recoveryservices/vaults/backuppolicies' | project id = tolower(id), name, vault = tostring(split(id, '/')[8]), properties | order by id asc")
         # The policy in use is read on the protected items: the protectedItemsCount of a policy lagged in Azure Resource Graph (lab, 13 December 2026).
         $inUseCount = @{}
-        foreach ($it in @(Invoke-MtAzureResourceGraphRequest -Query "RecoveryServicesResources | where type =~ 'microsoft.recoveryservices/vaults/backupfabrics/protectioncontainers/protecteditems' | where tostring(properties.protectionState) != 'ProtectionStopped' | project pid = tolower(tostring(properties.policyId))" | Where-Object { $_.pid })) {
-            $inUseCount[$it.pid] = 1 + [int]$inUseCount[$it.pid]
+        $noPolicy = 0
+        foreach ($it in @(Invoke-MtAzureResourceGraphRequest -Query "RecoveryServicesResources | where type =~ 'microsoft.recoveryservices/vaults/backupfabrics/protectioncontainers/protecteditems' | where tostring(properties.protectionState) !in ('ProtectionStopped', 'ProtectionPaused', 'BackupsSuspended') | project id, pid = tolower(tostring(properties.policyId)) | order by id asc")) {
+            if (-not [string]$it.pid) { $noPolicy++; continue }
+            $inUseCount[[string]$it.pid] = 1 + [int]$inUseCount[[string]$it.pid]
         }
     } catch {
-        $why = ([string]$_.Exception.Message -split "`n")[0]; if ($why.Length -gt 300) { $why = $why.Substring(0, 300) + '...' }
-        Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "Azure Resource Graph could not be read: Maester is not connected to Azure, or the query was refused; the connection needs Reader on the subscriptions. The error: $why"
+        $code = Get-MtNis2HttpStatus -ErrorRecord $_
+        if ($code -notin 401, 403) { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_; return $null }
+        Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason "Azure Resource Graph denied access ($code). Check the Reader role on the subscriptions."
         return $null
     }
 
     $unit = @{ Days = 1; Weeks = 7; Months = 30; Years = 365 }
     $rows = @(foreach ($p in $policies) {
             $props = $p.properties
-            $retention = $props.retentionPolicy
-            $note = ''
+            $retention = if ($props.retentionPolicy) { $props.retentionPolicy } else { $props.vaultRetentionPolicy.vaultRetention }
+            $note = if (-not $props.retentionPolicy -and $props.vaultRetentionPolicy) { 'Vault retention only, snapshots not assessed' } else { '' }
             if (-not $retention -and $props.subProtectionPolicy) {
                 $retention = @($props.subProtectionPolicy | Where-Object { [string]$_.policyType -eq 'Full' } | Select-Object -First 1).retentionPolicy
-                if (@($props.subProtectionPolicy | Where-Object { [string]$_.policyType -eq 'Log' }).Count -gt 0) { $note = 'log backups not judged' }
+                $other = @($props.subProtectionPolicy | Where-Object { $_.policyType -in 'Differential', 'Incremental', 'Log' })
+                if ($other.Count) { $note = 'Only full backups assessed' }
             }
-            # The retention of each schedule in days; the configured retention is the longest of them.
             $levels = [ordered]@{ Daily = '-'; Weekly = '-'; Monthly = '-'; Yearly = '-' }
-            if ($retention -and [string]$retention.retentionPolicyType -eq 'SimpleRetentionPolicy') {
-                $d = $retention.retentionDuration
-                if ($d -and $unit.ContainsKey([string]$d.durationType)) { $levels.Daily = [int]$d.count * $unit[[string]$d.durationType] }
-            } elseif ($retention) {
-                foreach ($k in @('Daily', 'Weekly', 'Monthly', 'Yearly')) {
-                    $d = $retention."$($k.ToLowerInvariant())Schedule".retentionDuration
-                    if ($d -and $unit.ContainsKey([string]$d.durationType)) { $levels[$k] = [int]$d.count * $unit[[string]$d.durationType] }
+            $unreadable = $false
+            $schedules = if ($retention -and [string]$retention.retentionPolicyType -eq 'SimpleRetentionPolicy') { @{ Daily = $retention } }
+            elseif ($retention) { $h = @{}; foreach ($k in @('Daily', 'Weekly', 'Monthly', 'Yearly')) { $v = $retention."$($k.ToLowerInvariant())Schedule"; if ($null -ne $v) { $h[$k] = $v } }; $h }
+            else { @{} }
+            foreach ($k in @($schedules.Keys)) {
+                $d = $schedules[$k].retentionDuration
+                $n = 0
+                $c = if ($d -and $d.PSObject.Properties['count']) { [string]$d.PSObject.Properties['count'].Value } else { '' }
+                if ($d -and $unit.ContainsKey([string]$d.durationType) -and [int]::TryParse($c, [ref]$n) -and $n -gt 0) {
+                    $levels[$k] = if ($d.durationType -eq 'Months') { 365 * [int][math]::Floor($n / 12) + 30 * ($n % 12) }
+                    else { $n * $unit[[string]$d.durationType] }
                 }
+                else { $levels[$k] = '?'; $unreadable = $true }
             }
             $days = @($levels.Values | Where-Object { $_ -is [int] })
-            $depth = if ($days.Count -gt 0) { ($days | Measure-Object -Maximum).Maximum } else { $null }
+            $depth = if ($days.Count -gt 0) { ($days | Measure-Object -Minimum).Minimum } else { $null }
             $count = [int]$inUseCount[[string]$p.id]
             $inUse = $count -gt 0
-            $state = if (-not $inUse) { 'Not judged: protects nothing' }
-            elseif ($null -eq $depth) { 'Check: retention not read' }
-            elseif ($depth -lt $BackupRetentionDays) { "No: $depth day$(if ($depth -ne 1) { 's' })" }
+            $state = if (-not $inUse) { 'Not assessed (unused)' }
+            elseif ($null -ne $depth -and $depth -lt $BackupRetentionDays) { "No: $depth day$(if ($depth -gt 1) { 's' })" }
+            elseif ($unreadable) { 'Check: unreadable retention' }
+            elseif ($null -eq $depth) { 'Check: missing retention' }
             else { 'Yes' }
             [pscustomobject]@{ Vault = [string]$p.vault; Policy = [string]$p.name; Items = $count; Daily = $levels.Daily; Weekly = $levels.Weekly; Monthly = $levels.Monthly; Yearly = $levels.Yearly; Depth = if ($null -ne $depth) { $depth } else { '-' }; Note = $note; State = $state; InUse = $inUse }
         })
 
-    if (@($rows | Where-Object InUse).Count -eq 0) {
+    $readIds = @($policies | ForEach-Object { [string]$_.id })
+    foreach ($policyId in @($inUseCount.Keys | Where-Object { $_ -notin $readIds })) {
+        $rows += [pscustomobject]@{ Vault = [string]($policyId -split '/')[8]; Policy = [string]($policyId -split '/')[-1]; Items = [int]$inUseCount[$policyId]; Daily = '-'; Weekly = '-'; Monthly = '-'; Yearly = '-'; Depth = '-'; Note = 'Policy referenced but not returned'; State = 'Check: missing policy'; InUse = $true }
+    }
+    if ($noPolicy -gt 0) {
+        $rows += [pscustomobject]@{ Vault = '-'; Policy = 'Items without policy ID'; Items = $noPolicy; Daily = '-'; Weekly = '-'; Monthly = '-'; Yearly = '-'; Depth = '-'; Note = 'No policy identified'; State = 'Check: no policy'; InUse = $true }
+    }
+    if (@($rows | Where-Object InUse).Count -eq 0 -and $noPolicy -eq 0) {
         Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'No Azure Backup policy of a Recovery Services vault protects an item: there is no retention to compare.'
         return $null
     }
-    $lead = "A pass supports point 4.2.2(f) for Azure Backup: every backup policy in use configures a retention at least as long as the number of days in Nis2.BackupRetentionDays. Subscriptions that this Azure connection cannot read, Backup vaults of Azure Backup, and backups made with other tools are not read."
-    $table = "| Vault | Policy | Protected items | Daily | Weekly | Monthly | Yearly | Configured retention (days) | Note | Result |`n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |`n"
-    foreach ($r in @($rows | Sort-Object { -not $_.InUse }, Vault, Policy | Select-Object -First 50)) { $table += "| $(Get-MtSafeMarkdown -Text $r.Vault) | $(Get-MtSafeMarkdown -Text $r.Policy) | $($r.Items) | $($r.Daily) | $($r.Weekly) | $($r.Monthly) | $($r.Yearly) | $($r.Depth) | $($r.Note) | $($r.State) |`n" }
+    $lead = "A pass supports point 4.2.2(f) for the Recovery Services policies in use. Every schedule assessed meets Nis2.BackupRetentionDays. Only full backups count for workloads inside VMs. The test excludes Backup vaults and other backup tools. The result covers only the Azure resources this connection can read."
+    $table = "| Vault | Policy | Protected items | Daily | Weekly | Monthly | Yearly | Shortest retention (days) | Note | Result |`n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |`n"
+    foreach ($r in @($rows | Sort-Object { if ($_.State -like 'No:*') { 0 } elseif ($_.State -like 'Check*') { 1 } elseif ($_.InUse) { 2 } else { 3 } }, Vault, Policy | Select-Object -First 50)) { $table += "| $(Get-MtSafeMarkdown -Text $r.Vault) | $(Get-MtSafeMarkdown -Text $r.Policy) | $($r.Items) | $($r.Daily) | $($r.Weekly) | $($r.Monthly) | $($r.Yearly) | $($r.Depth) | $($r.Note) | $($r.State) |`n" }
     if (@($rows | Where-Object { $_.State -like 'No:*' }).Count -gt 0) {
         Add-MtTestResultDetail -Result "$lead This run is not a pass.`n`nAt least one policy in use configures a retention shorter than $period (50 at most below).`n`n$table"
         return $false
@@ -116,6 +121,6 @@
         Add-MtTestResultDetail -Result "$lead This run is not a pass yet.`n`nThe retention of at least one policy in use could not be read (Check below).`n`n$table" -Investigate
         return $null
     }
-    Add-MtTestResultDetail -Result "$lead`n`nWell done. Every policy in use configures a retention of at least $period.`n`n$table"
+    Add-MtTestResultDetail -Result "$lead`n`nEvery schedule assessed has a retention of at least $period.`n`n$table"
     return $true
 }

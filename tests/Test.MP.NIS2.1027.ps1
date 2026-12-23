@@ -37,5 +37,5 @@
     [OutputType([bool])]
     param()
 
-    Invoke-MtNis2BuiltInCheck -Id 'CIS.M365.4.1' -Scope 'Devices that Microsoft Intune does not manage, and systems outside this Microsoft 365 tenant, are not read.' -Reading 'A pass supports point 6.3.2(b) for devices managed by Microsoft Intune: a device with no compliance policy is marked not compliant.'
+    Invoke-MtNis2BuiltInCheck -Id 'CIS.M365.4.1' -Scope 'This check covers the Intune setting that this connection can read. It does not evaluate individual devices.' -Reading 'A pass supports point 6.3.2(b) for devices managed by Microsoft Intune: a device with no compliance policy is marked not compliant.'
 }

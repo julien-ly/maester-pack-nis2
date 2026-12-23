@@ -37,11 +37,31 @@
     param()
 
     # AD-SPN-12 passes when the built-in Administrator account is not read: the test is skipped instead.
-    $adState = Get-MtADDomainState -Categories @('Domain', 'Users')
-    if ($null -ne $adState -and @($adState.Users | Where-Object { [string]$_.SID -like '*-500' }).Count -eq 0) {
+    try {
+        $adState = Get-MtADDomainState -Categories @('Domain', 'Users') -ErrorAction Stop
+    } catch {
+        $code = Get-MtNis2HttpStatus -ErrorRecord $_
+        if ($code -in 401, 403 -or (-not $code -and ($_.Exception -is [UnauthorizedAccessException] -or
+                $_.Exception.Message -match 'Access (is )?denied|insufficient access rights|accès refusé|Unauthorized|Forbidden|\b(401|403)\b'))) {
+            Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Check the directory permissions in the pack README.'
+            return $null
+        }
+        throw
+    }
+    if (@($adState.Users | Where-Object { [string]$_.SID -like '*-500' }).Count -eq 0) {
         Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'The built-in Administrator account of the domain (relative identifier 500) could not be read, and AD-SPN-12 would pass on nothing.'
         return $null
     }
 
-    Invoke-MtNis2BuiltInCheck -Id 'AD-SPN-12' -Scope 'Domain controllers of other domains, and systems outside the Active Directory domain, are not read.' -Reading 'A pass supports point 11.3.2(b) for the built-in Administrator account of the domain: no service runs under it.'
+    $reading = 'A pass supports point 11.3.2(b) for the built-in Administrator account. No service principal name was found. Services without a registered SPN are outside this check.'
+    $result = Invoke-MtNis2BuiltInCheck -Id 'AD-SPN-12' -Reading $reading
+    if ($result -eq $false) {
+        $admin = @($adState.Users | Where-Object { [string]$_.SID -like '*-500' })
+        $spns = @($admin.servicePrincipalName | Where-Object { $_ })
+        if ($spns.Count) {
+            $name = Get-MtSafeMarkdown -Text ([string]$admin[0].SamAccountName)
+            Add-MtTestResultDetail -Result "AD-SPN-12 failed. Built-in Administrator account $name has $($spns.Count) servicePrincipalName values."
+        }
+    }
+    return $result
 }

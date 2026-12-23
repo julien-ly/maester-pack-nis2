@@ -41,7 +41,7 @@
         [Parameter()]
         [hashtable] $Parameter,
 
-        # One sentence on what the run does not read, in place of the sentence on identities. Ignored for Active Directory checks.
+        # One sentence on what the run does not read, in place of the sentence on identities. Only AD-DC-02 overrides the default scope for Active Directory.
         [Parameter()]
         [string] $Scope,
 
@@ -56,7 +56,9 @@
     # What the run does not read, said once after the reading. Active Directory checks read one domain.
     $adChecks = @($Id | Where-Object { $_ -like 'AD-*' }).Count
     if ($adChecks -and $adChecks -ne $Id.Count) { throw 'Invoke-MtNis2BuiltInCheck takes Active Directory checks and other checks in separate tests.' }
-    $scope = if ($adChecks) {
+    $scope = if ($Id -contains 'AD-DC-02') {
+        $Scope
+    } elseif ($adChecks) {
         'Only this Active Directory domain is read: other domains and forests, Microsoft Entra ID and other directories are not.'
     } elseif ($Scope) {
         $Scope
@@ -108,6 +110,10 @@
                 $absent = @($Parameter.Keys | Where-Object { [string]$_ -notin $names })
                 if ($absent) { "in the installed Maester ($version) it takes no parameter $($absent -join ', ')" }
             }
+            if ($checkId -eq 'ORCA.242' -and $maester.Version -lt [version]'3.1.0' -and
+                -not (Get-Command -Name Get-AtpPolicyForO365 -ErrorAction SilentlyContinue)) {
+                $missing = 'The Exchange command Get-AtpPolicyForO365 is missing. Check the service connection and roles, including Exchange roles for mailbox and policy commands. See Permissions in the pack README.'
+            }
             if ($missing) {
                 [pscustomobject]@{
                     Id     = $checkId
@@ -121,32 +127,51 @@
             if ($Parameter) { $run.Parameter = $Parameter }
             # A check this version of Maester does not have: Invoke-MtTest writes an error and returns no row. The
             # error is caught under any error preference, so the test ends in error with the reason below.
+            $exact = @()
             $row = $null
+            $caught = $null
             $problem = $null
             $mtErrors = $null
             try {
                 $rows = @(Invoke-MtTest @run -ErrorVariable mtErrors)
-                if ($v7.ContainsKey($checkId) -or $checkId -in 'CIS.M365.7.2.9', 'CIS.M365.7.2.8') {
-                    if ($rows.Count -eq 1 -and $rows[0].Id -eq $checkId) { $row = $rows[0] }
-                } else { $row = $rows | Select-Object -First 1 }
+                $exact = @($rows | Where-Object { [string]$_.Id -eq $checkId })
+                $results = @($exact | ForEach-Object { [string]$_.Result } | Sort-Object -Unique)
+                if ($exact.Count -and $results.Count -eq 1) { $row = $exact[0] }
+                elseif ($rows.Count) { $problem = "No consistent result for $checkId among $($rows.Count) rows." }
             } catch {
+                $caught = $_
                 $problem = [string]$_.Exception.Message
             }
             if (-not $row -and -not $problem -and $mtErrors) { $problem = [string]$mtErrors[0].Exception.Message }
             $result = if ($row) { [string]$row.Result } else { 'Error' }
             $errorText = if ($row -and $row.PSObject.Properties['ErrorRecord'] -and $row.ErrorRecord) { [string]$row.ErrorRecord } else { '' }
             $reason = if ($row -and $row.ReasonDetail) { [string]$row.ReasonDetail } elseif ($row) { $result } elseif ($problem) { "Invoke-MtTest did not return a result row: $problem" } else { 'Invoke-MtTest did not return a result row: this version of Maester may not have the check.' }
-            # Access denied is a missing permission, not a fault of the check: the test is skipped with the reason.
-            if ($result -eq 'Error' -and (("$reason $errorText") -match '\b(401|403)\b|Forbidden|Unauthorized|Authorization_RequestDenied|Access is denied')) {
+            $record = if ($row -and $row.PSObject.Properties['ErrorRecord'] -and $row.ErrorRecord) { $row.ErrorRecord } elseif ($caught) { $caught } elseif ($mtErrors) { $mtErrors } else { $null }
+            $status = Get-MtNis2HttpStatus -ErrorRecord $record
+            $denied = if ($status -gt 0) { $status -in 401, 403 } else { ("$reason $errorText") -match '\b(401|403)\b|Forbidden|Unauthorized|Authorization_RequestDenied|Access (is )?denied' }
+            $missingCommand = -not $status -and (
+                @($record | Where-Object { $_.Exception -is [System.Management.Automation.CommandNotFoundException] }).Count -or
+                "$reason $errorText" -match "CommandNotFoundException|The term .Get-[^ ]+ (?:is not recognized|isn['’]t recognized)")
+            if ($result -eq 'Error' -and $missingCommand) {
+                $result = 'Skipped'
+                $reason = "Check the service connection and roles, including Exchange roles for mailbox and policy commands. See Permissions in the pack README. $reason"
+            }
+            if ($result -eq 'Error' -and $denied) {
                 [pscustomobject]@{
                     Id     = $checkId
                     Result = 'NotRun'
-                    Line   = "The built-in check $checkId could not read what it needs, access was denied: $reason"
-                    Body   = "Not run to a verdict, access was denied: $(Get-MtSafeMarkdown -Text $reason)"
+                    Line   = "The built-in check $checkId could not read what it needs, access was denied: $reason See Permissions in the pack README."
+                    Body   = "Not run to a verdict, access was denied: $(Get-MtSafeMarkdown -Text $reason) See Permissions in the pack README."
                 }
                 continue
             }
             $text = if ($row -and $row.ResultDetail -and $row.ResultDetail.TestResult) { [string]$row.ResultDetail.TestResult } else { '' }
+            $text = ($text -replace '%TestResult%', '').Trim()
+            if ($row -and @($exact | Where-Object { @($_.Diagnostics) -clike 'ERROR: *' }).Count -gt 0) {
+                $notice = 'The check reported ERROR: in Diagnostics. Review its output.'
+                if ($result -eq 'Passed') { $result = 'Error'; $reason = $notice }
+                elseif ($result -eq 'Failed') { $text = "$notice`n`n$text" }
+            }
             [pscustomobject]@{
                 Id     = $checkId
                 Result = $result

@@ -50,7 +50,10 @@
     try {
         $apps = @(Invoke-MtGraphRequest -RelativeUri 'applications?$select=id,displayName,appId,keyCredentials' -ErrorAction Stop)
     } catch {
-        Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_
+        $status = Get-MtNis2HttpStatus -ErrorRecord $_
+        if ($status -in 401, 403 -or (-not $status -and [string]$_ -match 'Forbidden|Unauthorized|Access (is )?denied|Authorization_RequestDenied|\b(401|403)\b')) {
+            Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Access to app registrations was denied. See Permissions in the pack README.'
+        } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
         return $null
     }
     $now = (Get-Date).ToUniversalTime()

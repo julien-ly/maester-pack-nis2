@@ -51,38 +51,51 @@
     $period = if ($AccessReviewIntervalDays -eq 1) { 'day' } else { "$AccessReviewIntervalDays days" }
     $now = (Get-Date).ToUniversalTime()
     try {
-        $definitions = @(Invoke-MtGraphRequest -RelativeUri 'identityGovernance/accessReviews/definitions' -Select 'id', 'displayName')
+        $definitions = @(Invoke-MtGraphRequest -RelativeUri 'identityGovernance/accessReviews/definitions' -Select 'id', 'displayName', 'scope')
         $reviews = @(foreach ($d in $definitions) {
+                $principalQueries = @($d.scope.principalScopes | Where-Object { $_.query } | ForEach-Object { [string]$_.query })
+                if ($principalQueries.Count -and -not @($principalQueries | Where-Object { $_ -notmatch '(?:^|/)servicePrincipals(?:[/?]|$)' }).Count) { continue }
+                if ([string]$d.scope.query -match "\bisof\(\s*principal\s*,\s*'microsoft\.graph\.servicePrincipal'\s*\)" -and
+                    [string]$d.scope.query -notmatch "\bisof\(\s*principal\s*,\s*'microsoft\.graph\.(?:user|group)'\s*\)") { continue }
                 $instances = @(Invoke-MtGraphRequest -RelativeUri "identityGovernance/accessReviews/definitions/$($d.id)/instances" -Select 'id', 'status')
                 $ended = @($instances | Where-Object { [string]$_.status -in 'Completed', 'Applying', 'Applied' })
+                $automatic = @($instances | Where-Object { [string]$_.status -in 'AutoReviewing', 'AutoReviewed' })
+                $lastAuto = $null
                 $last = $null
-                foreach ($i in $ended) {
+                foreach ($i in ($ended + $automatic)) {
                     $decisions = @(Invoke-MtGraphRequest -RelativeUri "identityGovernance/accessReviews/definitions/$($d.id)/instances/$($i.id)/decisions" -Select 'decision', 'reviewedDateTime')
                     # A decision counts when a reviewer approved or denied: Not reviewed, Don't know, or a date in the future, does not.
                     foreach ($decision in $decisions) {
                         $made = ConvertTo-MtNis2UtcDate -Value $decision.reviewedDateTime
+                        if ([string]$i.status -in 'AutoReviewing', 'AutoReviewed') {
+                            if ([string]$decision.decision -in 'Approve', 'Deny' -and $made -and $made -le $now -and (-not $lastAuto -or $made -gt $lastAuto)) { $lastAuto = $made }
+                            continue
+                        }
                         if ([string]$decision.decision -in 'Approve', 'Deny' -and $made -and $made -le $now -and (-not $last -or $made -gt $last)) { $last = $made }
                     }
                 }
-                [pscustomobject]@{ Name = [string]$d.displayName; Ended = $ended.Count; Last = $last }
+                [pscustomobject]@{ Name = [string]$d.displayName; Ended = $ended.Count; LastAuto = $lastAuto; Last = $last }
             })
     } catch {
-        $status = $null
-        try { $status = [int]$_.Exception.Response.StatusCode } catch { }
-        if ($status -in 401, 403 -or [string]$_ -match '(?i)\b(401|403)\b|Forbidden|Unauthorized|Authorization_RequestDenied|privileges') { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Reading the access reviews was refused: the test needs AccessReview.Read.All; delegated, Microsoft also asks for a role such as Security Reader.' } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
+        $status = Get-MtNis2HttpStatus -ErrorRecord $_
+        if ($status -in 401, 403) { Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Reading the access reviews was refused: the test needs AccessReview.Read.All; delegated, Microsoft also asks for a role such as Security Reader.' } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
         return $null
     }
 
     $since = $now.AddDays(-$AccessReviewIntervalDays)
     $recent = @($reviews | Where-Object { $_.Last -and $_.Last -ge $since })
-    $lead = "A pass supports point 11.2.3 for access rights in Microsoft Entra ID: a review instance ended with decisions made within the last $period. Identities and sign-ins outside this Microsoft Entra tenant, such as accounts in another identity provider or directory, are not read."
+    $lead = "A pass supports point 11.2.3 for access rights in Microsoft Entra ID: a review instance ended with decisions made within the last $period. A default decision counts even when no reviewer responded. Identities and sign-ins outside this Microsoft Entra tenant, such as accounts in another identity provider or directory, are not read."
     $table = "| Access review | Instances ended | Last decision (UTC) |`n| --- | --- | --- |`n"
     foreach ($r in @($reviews | Select-Object -First 50)) { $table += "| $(Get-MtSafeMarkdown -Text $r.Name) | $($r.Ended) | $(if ($r.Last) { $r.Last.ToString('yyyy-MM-dd') } else { 'None' }) |`n" }
     if ($recent.Count -gt 0) {
         Add-MtTestResultDetail -Result "$lead`n`nWell done. $(Format-MtNis2Count -Count $recent.Count -Singular 'access review' -Plural 'access reviews') ended with decisions made within the last $period.`n`n$table"
         return $true
     }
-    $why = if ($reviews.Count -eq 0) { 'No access review exists in the tenant.' } else { "No access review ended with an Approve or Deny decision made within the last $period (50 at most below).`n`n$table" }
+    if (@($reviews | Where-Object { $_.LastAuto -and $_.LastAuto -ge $since }).Count) {
+        Add-MtTestResultDetail -Result "A recent decision belongs to an AutoReviewing or AutoReviewed instance. Check whether the review ended and which decisions were made." -Investigate
+        return $null
+    }
+    $why = if ($reviews.Count -eq 0) { 'No access review of users was found.' } else { "No access review ended with an Approve or Deny decision made within the last $period (50 at most below).`n`n$table" }
     Add-MtTestResultDetail -Result "$lead This run is not a pass.`n`n$why"
     return $false
 }

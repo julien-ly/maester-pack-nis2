@@ -6,8 +6,8 @@
     .DESCRIPTION
     Point 3.2.2 of the Annex to Implementing Regulation (EU) 2024/2690 asks that the relevant entities automate
     monitoring to the extent feasible, and carry it out continuously or at periodic intervals. This test requires
-    both checks. When CISA.MS.EXO.16.1 is absent, the pack applies its notification rule locally. It counts
-    matching alert policies with NotificationEnabled on and expects six, or seven with Defender for Office 365 Plan 2.
+    both checks. The pack counts distinct enabled policies with notifications on.
+    It expects six policies or seven with Defender for Office 365 Plan 2.
     `ORCA.242` passes when the protection alerts that start automated investigation and response are on. Part of the
     monitoring of email threats is automated: these alert policies are set to notify, and the alerts that start
     automated investigation are on. The check reads the notification setting, not that alerts are raised or
@@ -39,11 +39,6 @@
     [OutputType([bool])]
     param()
 
-    $alertId = 'CISA.MS.EXO.16.1'
-    $checks = if (Get-MtTest -Id $alertId -ErrorAction Stop | Where-Object { $_.Id -eq $alertId }) {
-        @{ Id = $alertId, 'ORCA.242' }
-    } else {
-        @{ Id = 'ORCA.242'; LocalCheck = Get-MtNis2ExchangeCheck -Check Notifications }
-    }
+    $checks = @{ Id = 'ORCA.242'; LocalCheck = Get-MtNis2ExchangeCheck -Check Notifications }
     Invoke-MtNis2BuiltInCheck @checks -Scope 'Systems and services outside this Microsoft 365 tenant are not read.' -Reading 'A pass supports point 3.2.2 for email threats: alert policies are set to notify, and the alerts that start automated investigation are on.'
 }

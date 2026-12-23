@@ -4,11 +4,13 @@ This test is the pack's own: no check of Maester 3.0.0 reads this. The test read
 
 The test needs Microsoft Defender for Endpoint with Defender Vulnerability Management data in advanced hunting; Maester checks the licence of a Microsoft Defender XDR workload before running it. The Regulation sets no value: the test reads `Nis2.CriticalVulnerabilityDays`, from 1 to 365, and is skipped when it gets no value.
 
-**What a pass supports.** On the devices that Microsoft Defender assesses, no vulnerability rated Critical by Microsoft and published longer ago than the entity's period is open. Not the vulnerabilities that the entity itself rates critical to its operations, nor software that Defender does not assess. This is technical evidence for 6.10.2(c), within that scope. Devices not onboarded to Microsoft Defender for Endpoint, and systems outside this Microsoft 365 tenant, are not read.
+**What a pass supports.** On the devices that Microsoft Defender assesses, no vulnerability rated Critical by Microsoft and published longer ago than the entity's period is open. Not the vulnerabilities that the entity itself rates critical to its operations, nor software that Defender does not assess. This is technical evidence for 6.10.2(c), within that scope. Devices without an assessment, and systems outside this Microsoft 365 tenant, are not read.
 
 **Interpretation.** The point names the vulnerabilities that the entity identifies as critical to its operations, and asks that they be addressed without undue delay. The test reads the severity that Microsoft gives, and the time since publication: reading these in place of the entity's own rating and delay is ours.
 
 **What a fail means.** At least one vulnerability rated Critical and published longer ago than the declared period is open on a device. The test counts from publication, so a fail can also come from a device onboarded recently, from software installed recently, or from a vulnerability published before its fix: the vulnerability may have been open on the device for less than the period. Read the details under **What Maester found**.
+
+Only devices assessed by Defender contribute. An access denial can arrive without an HTTP status. Check `ThreatHunting.Read.All` and the account roles.
 
 #### Remediation action
 

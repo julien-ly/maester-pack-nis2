@@ -37,5 +37,14 @@
     [OutputType([bool])]
     param()
 
+    try {
+        $null = Get-MtConditionalAccessPolicy -ErrorAction Stop
+    } catch {
+        if ((Get-MtNis2HttpStatus -ErrorRecord $_) -in 401, 403) {
+            Add-MtTestResultDetail -SkippedBecause Custom -SkippedCustomReason 'Check Policy.Read.All.'
+        } else { Add-MtTestResultDetail -SkippedBecause Error -SkippedError $_ }
+        return $null
+    }
+
     Invoke-MtNis2BuiltInCheck -Id 'MT.1008' -Reading 'A pass supports the authentication part of point 11.4.2(c): an enabled Conditional Access policy has multifactor authentication among its grant controls for Azure management, the Microsoft admin portals or all cloud apps. Not evaluated: the exclusions and conditions of the policy, and whether multifactor authentication is offered as one choice among other grant controls.'
 }
