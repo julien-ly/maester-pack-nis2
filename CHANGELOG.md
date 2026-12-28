@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.4.0
+
+All parent IDs and Annex points are unchanged. As before, 70 of the 324 entries have a test.
+The pack still requires Maester 3.0 or later. The manifest adds no services, Graph permissions or settings.
+
+Five tests now recognise CIS Microsoft 365 v7 and v8. Missing, ambiguous or unsupported catalogue mappings
+give `Skipped` before the test reads policies. Compare reports by parent ID. The titles of 1017 and 1051 have changed.
+
+- **1006** uses CIS 5.2.2.2 on v7 and ASD.ISM-1504 on v8. Ordinary MFA still qualifies. An application
+  exclusion filter with a rule disqualifies a policy on v8.
+- **1012** reads Conditional Access directly on both editions. One policy can target all users or all 15
+  reference roles. On Maester 3.0.0, an otherwise qualifying all-users policy changes from `Failed` to `Passed`.
+- **1017** checks high user risk directly on both editions. A complete risk remediation policy now passes,
+  as does a complete password change policy. An excluded app or an unknown grant can give `Investigate`,
+  including on Maester 3.0.0.
+  Both 1012 and 1017 name the selected policy or list the candidate policies and explain why each falls short.
+- **1018** still uses CIS 5.2.2.5. V7 checks 15 roles. V8 checks the assignments Maester can read, including
+  eligible assignments when licensing permits. See the README for role and group read permissions.
+  An all-users policy alone cannot replace explicit targeting of
+  tenant-wide built-in roles. App exclusions or unconfirmed holders can give `Investigate` on v8.
+- **1051** keeps the installed CIS 8.6.1 verdict on v7. On v8 the pack checks Outlook destinations after
+  Teams passes. Different addresses and Outlook copies to Microsoft are informational on v8. A Teams copy
+  to Microsoft fails on both editions. The table shows each setting and its status. The pack masks
+  reporting addresses in both actual and expected values.
+
+We tested these changes with simulated responses on Maester 3.0.0, 3.1.0-rc04 and the source of 3.1.0-rc37
+(`1469c0149`). We also ran 1006, 1012, 1017 and 1018 read-only on a live tenant. See Verification in the
+README for the limits.
+
 ## 0.3.2
 
 All parent IDs are unchanged. As before, 70 of the 324 entries have a test. The pack still requires Maester 3.0 or later.

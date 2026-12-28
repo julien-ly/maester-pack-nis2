@@ -1,17 +1,14 @@
 ﻿function Test-MtNis2MfaForAdminRoles {
     <#
     .SYNOPSIS
-    Runs CIS.M365.5.2.2.1 as technical evidence for point 11.3.2(a) of the Annex to Implementing Regulation (EU) 2024/2690.
+    Checks the scope and grants of a Conditional Access policy for administrative accounts.
 
     .DESCRIPTION
-    Point 11.3.2(a) asks that the policies for privileged accounts and system administration accounts establish
-    strong identification, authentication such as multi-factor authentication, and authorisation procedures for
-    these accounts. CIS.M365.5.2.2.1 reads the Conditional Access policies and passes when an enabled policy
-    requires multifactor authentication, or an authentication strength, for 15 administrative directory roles in
-    all cloud apps, with no application excluded and no condition that narrows it. A policy for all users does
-    not count. It does not read the methods a custom authentication strength allows, nor the users, groups and
-    guest or external user types that a policy excludes, nor an application filter. A pass supports the
-    authentication part of 11.3.2(a) for the accounts that hold these roles.
+    On both catalogues the pack uses Get-MtConditionalAccessPolicy. CIS.M365.5.2.2.1 identifies the catalogue
+    only. A single policy must cover all users or include all 15 CIS v7 role templates. Multiple grants must
+    be required together. The test rejects application exclusions by ID. It does not evaluate application
+    filters, excluded users, groups or guest types, authorisation procedures, actual role assignments or the
+    methods in a custom strength.
 
     .LINK
     https://eur-lex.europa.eu/eli/reg_impl/2024/2690/oj
@@ -36,5 +33,7 @@
     [OutputType([bool])]
     param()
 
-    Invoke-MtNis2BuiltInCheck -Id 'CIS.M365.5.2.2.1' -Reading 'A pass supports the authentication part of point 11.3.2(a) for the accounts that hold the 15 administrative roles the check lists: an enabled Conditional Access policy requires multifactor authentication, or an authentication strength, for them in all cloud apps. Not evaluated: the users, groups and guest or external user types that the policy excludes, an application filter, and the methods a custom authentication strength allows.'
+    Invoke-MtNis2BuiltInCheck -Id 'CIS.M365.5.2.2.1' `
+        -Reading 'For point 11.3.2(a), the pack reads Conditional Access directly. One enabled policy must require MFA or an authentication strength for all cloud apps and either all users or all 15 reference roles, without other role exclusions than the two synchronisation roles.' `
+        -Scope 'The test rejects application exclusions by ID. It does not evaluate application filters, excluded users, groups or guest types, authorisation procedures, actual role assignments or the methods in a custom strength.'
 }

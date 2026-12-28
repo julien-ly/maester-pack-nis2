@@ -17,15 +17,17 @@ tests, the domain that the run reads. Where an organisation also uses other iden
 systems, and a person can hold several accounts, each of those perimeters has to be evidenced for the same points by
 other means: a passing test here says nothing about them.
 
-**Version 0.3.2.** We tested the changes with simulated responses on Maester 3.0.0 and 3.1.0-rc04.
-The delegated run on 22 December used an earlier build of this version. On 23 December, we reran 13 of the
-tests changed since then, with Microsoft Graph and Azure.
+**Version 0.4.0.** Tests 1006, 1012, 1017, 1018 and 1051 now support CIS Microsoft 365 v7 and v8.
+The same policy can give different results across editions. See [Maester 3.x and the CIS edition](#maester-3x-and-the-cis-edition)
+and [Verification](#verification). Compare runs by parent ID. Tests 1017 and 1051 have new titles.
+The minimum Maester version remains 3.0.
+
 A native result must match the requested ID.
 The pack checks each entry in a child's `Diagnostics` separately. Only the exact prefix `ERROR:` (uppercase, followed by a space)
 changes `Passed` to `Error`. A failure remains a failure and includes a warning. Check the
 service connection and roles if a required command is missing.
 
-Every test was run on 14 December 2026 against a live Microsoft 365 tenant used as a lab, delegated and app-only, and
+**Earlier versions.** Every test was run on 14 December 2026 against a live Microsoft 365 tenant used as a lab, delegated and app-only, and
 the Active Directory tests against a lab domain on Windows Server, read over LDAPS with a domain account without
 privilege, except `MP.NIS2.1053`, seen with a domain administrator account. App-only, the tests of Azure DevOps,
 Microsoft Teams and SharePoint Online were skipped, without those connections. The [Verification](#verification) section
@@ -225,9 +227,9 @@ value is 9 to 14 days older than the logon: below that, computers in use would b
   a check asks for investigation, so does the test; otherwise it passes. The result text, the skip reason or the error
   message gives the result of each check. The result text opens with what a pass supports and one sentence on what the
   run does not read, such as identities outside the Microsoft Entra tenant, devices that Microsoft Intune does not
-  manage or, for the Active Directory tests, anything outside the domain except for the forest inventory in 1053. Twenty tests, `MP.NIS2.1044` to `MP.NIS2.1048`
-  and `MP.NIS2.1059` to `MP.NIS2.1073`, run no built-in check: no Maester 3.0.0 check evaluates the same condition, so they
-  read the tenant themselves through the functions that Maester exports, and their result text opens the same way.
+  manage or, for the Active Directory tests, anything outside the domain except for the forest inventory in 1053.
+- `MP.NIS2.1012`, `MP.NIS2.1017`, `MP.NIS2.1044` to `MP.NIS2.1048` and `MP.NIS2.1059` to `MP.NIS2.1073`
+  read data through Maester's exported functions without running a built-in check.
 - Each test takes the attributes of the checks it runs (product, severity, MITRE techniques, services, licences, preview
   status) and names only its points in `Control`; a test whose checks need different licences declares none, as the
   attribute accepts any one of a list, and each check is still skipped on its own licence, so a requirement that a check
@@ -248,12 +250,31 @@ value is 9 to 14 days older than the logon: below that, computers in use would b
 
 ### Maester 3.x and the CIS edition
 
-The descriptions below of 1006, 1012, 1017, 1018 and 1051 apply to CIS Microsoft 365 v7. For 5.2.2.2, 5.2.2.1,
-5.2.2.6, 5.2.2.5 and 8.6.1 respectively, the pack checks `Benchmark.Version` and `FunctionName` in the installed
-catalogue before running the child. CIS v8 reuses these numbers. The parent reports `Skipped` with a reason until
-the mapping is updated. Missing or inconsistent metadata cannot establish a pass either. In particular, a Teams
-reporting setting alone cannot establish that Outlook reporting is set up. A local check has the same weight as a
-built-in check when the pack combines results.
+CIS v8 first shipped in the preview 3.1.0-rc36. Maester 3.0.0 uses CIS v7.
+
+Tests 1006, 1012, 1017, 1018 and 1051 check the installed catalogue before reading policies. Each requires one
+valid CIS entry with the expected ID, `cis-m365` framework, requirement, benchmark version (`7.0.0` or `8.0.0`)
+and function. A missing, ambiguous or unsupported mapping gives `Skipped` with a reason. The module version
+alone cannot identify the benchmark. On v8, 1006 also checks that the expected ASD test is available.
+
+| Parent | CIS entry used to identify the edition | CIS v7 | CIS v8 |
+| --- | --- | --- | --- |
+| `MP.NIS2.1006` | 5.2.2.2 | CIS 5.2.2.2 | ASD.ISM-1504 |
+| `MP.NIS2.1012` | 5.2.2.1 | Pack reads policies | Pack reads policies |
+| `MP.NIS2.1017` | 5.2.2.6 | Pack reads policies | Pack reads policies |
+| `MP.NIS2.1018` | 5.2.2.5 | CIS 5.2.2.5, 15 roles | CIS 5.2.2.5, readable assignments |
+| `MP.NIS2.1051` | 8.6.1 | CIS 8.6.1, Teams and Outlook | CIS 8.6.1 for Teams, then the pack for Outlook |
+
+For the four Conditional Access tests, one enabled policy must meet all the conditions. Several partial
+policies cannot be combined. Only the two directory synchronisation roles may be excluded. Limits on
+platforms, locations, devices, client types, risk or authentication flows disqualify the policy, except for
+the user risk condition in 1017. Grant controls must apply together. User, group, guest and external user
+exclusions do not decide these results. Review them separately, including emergency access accounts.
+
+Maester 3.0.0 reads standalone policies. Maester 3.1.0-rc04 and the v8 build also read effective plan rules.
+Disabled and report-only rules cannot qualify. If Maester warns that plans were unavailable, the result covers
+only standalone policies. A denial of the entire policy inventory skips the test. A service error or an
+inconsistent response gives `Error` unless a failure is already established.
 
 On Maester 3.0.0, test 1028 checks for an inclusion within the update deadline before accepting a pass.
 Test 1049 checks each category itself when there are two or more diagnostic settings, on both versions.
@@ -335,17 +356,16 @@ The first timeout alone cannot establish that the policy is enabled or applies t
 
 ### MP.NIS2.1006 · 11.7.1 · partial
 
-Runs [`CIS.M365.5.2.2.2`](https://maester.dev/docs/tests/CIS.M365.5.2.2.2).
+Runs [`CIS.M365.5.2.2.2`](https://maester.dev/docs/tests/CIS.M365.5.2.2.2) on CIS v7 and
+[`ASD.ISM-1504`](https://maester.dev/docs/tests/ASD.ISM-1504) on v8. CIS 5.2.2.2 now requires
+phishing-resistant methods. Ordinary multifactor authentication (MFA) still qualifies for 1006.
 
-**What the check evaluates.** An enabled Conditional Access policy requires multifactor authentication, or an
-authentication strength, for all users and all cloud apps, allowing the Microsoft Rights Management Services exception.
+**What the check evaluates.** One enabled policy must target all users and all cloud apps and require MFA
+or an authentication strength. Microsoft Rights Management Services is the only permitted named app exclusion.
+V7 ignores application filters. On v8, an exclusion filter with a rule disqualifies the policy.
 
-**What a pass supports.** Sign-ins to Microsoft Entra cloud apps require multifactor authentication, or an
-authentication strength. Not evaluated: the users, groups and guest or external user types that a policy excludes, an
-application filter, and the methods a custom authentication strength allows. Identities and sign-ins outside this
-Microsoft Entra tenant, such as accounts in another identity provider or directory, are not read.
-
-Microsoft Rights Management Services may be excluded by the policy.
+**What a pass supports.** The policy targets Microsoft Entra cloud sign-ins in this tenant. Review identity
+exclusions, inclusion filters, custom strength methods and the protection appropriate to each asset's classification.
 
 ### MP.NIS2.1007 · 11.2.2(a) · partial
 
@@ -417,16 +437,16 @@ outside this Microsoft Entra tenant, such as accounts in another identity provid
 
 ### MP.NIS2.1012 · 11.3.2(a) · partial
 
-Runs [`CIS.M365.5.2.2.1`](https://maester.dev/docs/tests/CIS.M365.5.2.2.1).
+The pack reads Conditional Access policies directly on CIS v7 and v8.
 
-**What the check evaluates.** An enabled Conditional Access policy requires multifactor authentication, or an
-authentication strength, for 15 administrative directory roles, Global Reader included, in all cloud apps, with no
-excluded application and no condition that narrows it. A policy for all users does not count.
+**What the check evaluates.** One enabled policy must require MFA or an authentication strength across all
+cloud apps. It can target **All users** or explicitly include all 15 [reference roles](tests/Test.MP.NIS2.1012.md),
+including Global Reader. A named app exclusion disqualifies it, even for Microsoft Rights Management Services.
+Excluding a role such as Global Administrator also disqualifies an all-users policy.
 
-**What a pass supports.** The authentication part of the point, for these roles. Not evaluated: the users, groups and
-guest or external user types that the policy excludes, an application filter, and the methods a custom authentication
-strength allows. Identities and sign-ins outside this Microsoft Entra tenant, such as accounts in another identity
-provider or directory, are not read.
+**What a pass supports.** The policy targets privileged accounts for authentication in this tenant.
+The pack does not read actual role assignments, application filters, individual or group exclusions, guest
+or external user exclusions, custom strength methods or identification and authorisation procedures.
 
 ### MP.NIS2.1013 · 11.4.1 · partial, interpretation
 
@@ -492,30 +512,44 @@ Identities and sign-ins outside this Microsoft Entra tenant are not read.
 
 ### MP.NIS2.1017 · 11.6.2(c) · partial
 
-Runs [`CIS.M365.5.2.2.6`](https://maester.dev/docs/tests/CIS.M365.5.2.2.6).
+The pack reads Conditional Access policies directly on CIS v7 and v8.
 
-**What the check evaluates.** An enabled Conditional Access policy requires multifactor authentication and a password
-change, with a sign-in frequency of every time, for all users and all cloud apps at high user risk. A policy that
-requires risk remediation instead, which Microsoft recommends, fails the check.
+**What the check evaluates.** One enabled policy for all users and all cloud apps must include high user risk
+and set sign-in frequency to **Every time**. Either of the following can pass.
 
-**What a pass supports.** The change of credentials upon suspicion of compromise, for passwords of Microsoft Entra
-accounts. Not the initial change nor the change at predefined intervals. Not evaluated: the users, groups, guest or
-external user types and applications that the policy excludes, nor other policies for the same users, which can take
-precedence. Identities and sign-ins outside this Microsoft Entra tenant, such as accounts in another identity provider
-or directory, are not read.
+- Require a password change together with MFA or an authentication strength.
+- Require risk remediation with a built-in MFA, Passwordless MFA or Phishing-resistant MFA strength.
+  Adding a separate MFA grant or password change to this same policy disqualifies it.
+
+If no policy passes, an otherwise qualifying policy with a named app exclusion or an exclusion filter with
+a rule gives `Investigate`. An unknown control that could change the result, such as `unknownFutureValue`
+on Maester 3.0.0, also calls for review.
+
+**What a pass supports.** The policy requires a change when high user risk points to a compromised password.
+For risk unrelated to a password, remediation revokes sessions without changing a credential. It does not
+support guests or external users. Risk remediation takes precedence over password change and a block takes
+precedence over both. The test does not check effective access, completed changes, initial changes or changes
+at predefined intervals.
 
 ### MP.NIS2.1018 · 11.6.3 · partial
 
-Runs [`CIS.M365.5.2.2.5`](https://maester.dev/docs/tests/CIS.M365.5.2.2.5).
+Runs [`CIS.M365.5.2.2.5`](https://maester.dev/docs/tests/CIS.M365.5.2.2.5) on both editions.
 
-**What the check evaluates.** An enabled Conditional Access policy requires, for the 15 administrative roles of
-`MP.NIS2.1012` in all cloud apps, an authentication strength that allows only Windows Hello for Business or platform
-credential, passkeys (FIDO2) or certificate-based multifactor authentication.
+**What the check evaluates.** One enabled policy must require a phishing-resistant authentication strength
+across all cloud apps. V7 checks for a non-empty list limited to Windows Hello for Business, FIDO2 or multifactor
+certificate-based authentication. V8 accepts the built-in Phishing-resistant MFA strength by ID and applies
+the list check to custom strengths.
 
-**What a pass supports.** State-of-the-art authentication methods for these roles; which other accounts need them
-follows from the entity's risk assessment. Not evaluated: the users, groups and guest or external user types that the
-policy excludes, and an application filter. Identities and sign-ins outside this Microsoft Entra tenant, such as
-accounts in another identity provider or directory, are not read.
+- **CIS v7** requires explicit inclusion of the 15 roles in `MP.NIS2.1012`. It rejects named app exclusions
+  and ignores application filters. It does not read role assignments.
+- **CIS v8** checks the directory role assignments Maester can read for users and groups. Tenant-wide built-in
+  roles must be included explicitly. **All users** alone cannot replace that selection. For a custom or scoped
+  role it can cover a holder, as can direct inclusion or a user's transitive membership of an included group.
+  With no relevant assignments, the test is skipped. If every otherwise qualifying policy excludes an app
+  by ID or by an exclusion filter with a rule, or leaves a holder unconfirmed, the result is `Investigate`.
+
+**What a pass supports.** The policy requires a state-of-the-art method for the scope assessed. The test does
+not establish effective protection of each person or evaluate the entity's risk assessment or asset classification.
 
 ### MP.NIS2.1019 · 11.6.2(c) · partial, interpretation
 
@@ -976,17 +1010,22 @@ Actual receipt is outside this check.
 
 ### MP.NIS2.1051 · 3.3.1 · partial
 
-Runs [`CIS.M365.8.6.1`](https://maester.dev/docs/tests/CIS.M365.8.6.1), through Microsoft Teams and Exchange Online.
+Runs [`CIS.M365.8.6.1`](https://maester.dev/docs/tests/CIS.M365.8.6.1) through Microsoft Teams and
+Exchange Online. On v8 the pack also checks Outlook.
 
-**What the check evaluates.** For CIS v7, `CIS.M365.8.6.1` reads the Teams Global messaging policy and the report
-submission policy. Sending Teams reports to Microsoft fails the check in both versions. Maester 3.0.0 checks that
-addresses are set for junk, legitimate mail and phishing reports without comparing them or reading the Teams address.
-Maester 3.1.0-rc04 requires the same mailbox for all four report types. It also fails if Outlook reports go to
-Microsoft (`EnableReportToMicrosoft`).
+**What the check evaluates.** The Global Teams messaging policy must allow reporting and the submission
+policy must enable custom destinations. Sending Teams reports to Microsoft fails on every build.
 
-**What a pass supports.** The policy enables custom destinations for reports by employees in Outlook and Teams.
-Neither version checks the routing rule or delivery. A disabled rule can prevent delivery. A different CIS version
-requires a new mapping.
+- **Maester 3.0.0, CIS v7** checks the Outlook switches and addresses for junk, legitimate mail and phishing.
+  It does not read the Teams address, compare destinations or check Outlook copies to Microsoft.
+- **Maester 3.1.0-rc04, CIS v7** requires a single shared address for all four report types and no copies to Microsoft.
+- **CIS v8** requires at least one non-blank Teams address. After Teams passes, the pack reads the same
+  cached submission policy. It requires a custom destination enabled with at least one non-blank address
+  for each Outlook category. Different addresses, multiple Teams addresses and Outlook copies to Microsoft
+  are informational. The pack omits the addresses from its result.
+
+**What a pass supports.** The settings cover employee reporting in Teams and Outlook. The test does not check
+mailbox ownership, routing, delivery or reporting channels for suppliers and customers.
 
 ### MP.NIS2.1052 · 4.2.2(d) · partial, interpretation
 
@@ -1778,10 +1817,11 @@ Reading a result:
 
 - A pass supports what the checks assert, within the scope they evaluate.
 - A fail is a deviation from the configuration a check expects, which can be stricter than the point, or different
-  from it. The Regulation sets no duration for 11.2.2(d): a guest expiry turned on and left at 60 days fails
-  the guest expiration check, which expects 30 days, and still limits guest access to SharePoint and OneDrive in time. A user
-  risk policy that requires risk remediation, as Microsoft recommends, fails the CIS v7 `5.2.2.6` check, which expects a
-  password change. `MP.NIS2.1021` asks for investigation, never fails.
+  from it. The Regulation sets no duration for 11.2.2(d). A guest expiry of 60 days fails the guest expiration
+  check, which expects 30 days, and still limits access in time.
+- `MP.NIS2.1017` can pass a high user risk policy that requires risk remediation on both CIS editions.
+  An otherwise qualifying policy with an excluded app calls for investigation if no other policy passes.
+  `MP.NIS2.1021` asks for investigation, never fails.
 - A skip is not a pass. `MP.NIS2.1008` is skipped with Microsoft's default consent settings, `MP.NIS2.1015` when the
   tenant has no shared mailbox, `MP.NIS2.1025` when the run cannot read the settings of Microsoft Entra ID Protection,
   `MP.NIS2.1032` for some unavailable DNS lookups (see the limits above), `MP.NIS2.1039` when no app registration has a certificate that
@@ -2124,7 +2164,21 @@ yet, and the pack wraps it once it leaves preview or the pull request is merged.
 
 ## Verification
 
+### Pack 0.4.0 · Offline and live checks
+
+We tested 1006, 1012, 1017, 1018 and 1051 with simulated responses on Maester 3.0.0 and 3.1.0-rc04 (CIS v7)
+and the source of 3.1.0-rc37, commit `1469c0149` (CIS v8).
+
+On 28 December 2026, we also ran four of these tests on a live Microsoft 365 tenant used as a lab, read-only
+and with delegated access. We ran 1012 and 1017 on Maester 3.0.0 and 3.1.0-rc37, and 1006 and 1018 on
+3.1.0-rc37 only. The verdicts and reasons matched the policies we read separately. One tenant shows a single
+outcome per test: the other outcomes, and 1051, were tested only with simulated responses.
+The dated runs below describe earlier versions.
+
 ### 22 December 2026 · Pack 0.3.2
+
+We tested the 0.3.2 changes with simulated responses on Maester 3.0.0 and 3.1.0-rc04.
+The delegated run on 22 December used an earlier build of 0.3.2.
 
 We ran the pack in read-only mode with delegated access on Maester 3.0.0 and PowerShell 7.7.0. We signed in to
 Microsoft Graph, Exchange Online, Microsoft Purview, Microsoft Teams, SharePoint Online and Azure.
@@ -2338,10 +2392,9 @@ versions: see [CHANGELOG.md](CHANGELOG.md).
 
 ## Permissions
 
-The pack only reads. For an app that runs Maester unattended, these are the Microsoft Graph application
-permissions of each test. Of the twenty-one listed in `Uses.GraphScopes` of `maester-pack.json`, the seven that the
-tests of section 11 use come from Microsoft's documentation of each request and were tested app-only, with no Microsoft
-Entra role on the app:
+The pack only reads. The tables list the Microsoft Graph application permissions each test uses.
+The earlier app-only runs of the section 11 tests used an app with no Microsoft Entra role.
+The checks added in 0.4.0 use permissions already in `Uses.GraphScopes`.
 
 | Test | Check | Microsoft Graph permissions | Licence |
 | --- | --- | --- | --- |
@@ -2351,19 +2404,29 @@ Entra role on the app:
 | `MP.NIS2.1003` | `DISA.V-270204` | User.Read.All, AuditLog.Read.All | Microsoft Entra ID P1 |
 | `MP.NIS2.1004` | `CIS.M365.5.2.3.8` | GroupSettings.Read.All | |
 | `MP.NIS2.1005` | `DISA.V-273867` | Policy.Read.All | |
-| `MP.NIS2.1006` | `CIS.M365.5.2.2.2` | Policy.Read.All | Microsoft Entra ID P1 |
+| `MP.NIS2.1006` | `CIS.M365.5.2.2.2` (v7) or `ASD.ISM-1504` (v8) | Policy.Read.All | Microsoft Entra ID P1 |
 | `MP.NIS2.1007` | `CIS.M365.5.1.2.2` | Policy.Read.All | |
 | `MP.NIS2.1008` | `EIDSCA.AP08` | Policy.Read.All | |
 | `MP.NIS2.1009` | `CIS.M365.5.3.4`, `CIS.M365.5.3.5` | RoleManagement.Read.Directory, or the narrower RoleManagementPolicy.Read.Directory | Microsoft Entra ID P2 or Microsoft Entra ID Governance |
 | `MP.NIS2.1010` | `CISA.MS.AAD.5.3` | Policy.Read.All | |
 | `MP.NIS2.1011` | `CIS.M365.3.1.1` | None: it reads Exchange Online. | |
-| `MP.NIS2.1012` | `CIS.M365.5.2.2.1` | Policy.Read.All | Microsoft Entra ID P1 |
+| `MP.NIS2.1012` | Pack reads Conditional Access policies | Policy.Read.All | Microsoft Entra ID P1 |
 | `MP.NIS2.1013` | `MT.1014` | Policy.Read.All | Microsoft Entra ID P1 |
 | `MP.NIS2.1014` | `MT.1008` | Policy.Read.All | Microsoft Entra ID P1 |
 | `MP.NIS2.1015` | `CIS.M365.1.2.2` | User.Read.All, for the accounts of the shared mailboxes that it lists in Exchange Online | |
 | `MP.NIS2.1016` | `CIS.M365.5.2.2.3` | Policy.Read.All | Microsoft Entra ID P1 |
-| `MP.NIS2.1017` | `CIS.M365.5.2.2.6` | Policy.Read.All | Microsoft Entra ID P2 |
-| `MP.NIS2.1018` | `CIS.M365.5.2.2.5` | Policy.Read.All | Microsoft Entra ID P1 |
+| `MP.NIS2.1017` | Pack reads Conditional Access policies | Policy.Read.All | Microsoft Entra ID P2 |
+| `MP.NIS2.1018` | `CIS.M365.5.2.2.5` (v7) | Policy.Read.All | Microsoft Entra ID P1 |
+| `MP.NIS2.1018` | `CIS.M365.5.2.2.5` (v8) | Policy.Read.All, LicenseAssignment.Read.All for `subscribedSkus`, RoleManagement.Read.Directory for role definitions and assignments, GroupMember.Read.All for transitive membership when needed | Microsoft Entra ID P1. P2 or Governance for eligible assignments |
+
+For 1006, 1012, 1017 and 1018, Policy.Read.All covers the Graph beta Conditional Access inventory.
+To read policy plans and rules in delegated mode the caller also needs a supported role such as Conditional
+Access Administrator or a suitable custom role. Check the run for a warning if only standalone policies were read.
+
+For 1018 on CIS v8, RoleManagement.Read.Directory covers both `roleAssignmentScheduleInstances` and
+`roleEligibilityScheduleInstances` in Privileged Identity Management (PIM). Without Entra ID P2 or Governance,
+or if PIM reports `AadPremiumLicenseRequired`, Maester falls back to active `roleAssignments` only and says so.
+Other general access denials skip the test. An unreadable group can leave a holder unconfirmed.
 
 App-only, `MP.NIS2.1003` reads sign-in activity with User.Read.All and AuditLog.Read.All. Microsoft documents that
 this read needs Directory.Read.All to get the tenant's licence information when it is not cached, and that without
@@ -2450,7 +2513,7 @@ others have not each been checked against it.
 | `MP.NIS2.1043` | `MT.1053` | DeviceManagementManagedDevices.Read.All | Microsoft Intune Plan 1 |
 | `MP.NIS2.1049` | `CISA.MS.AAD.4.1` for zero or one setting, otherwise the pack | None in Microsoft Graph: the test and its check read the diagnostic settings of Microsoft Entra ID and their categories through Azure Resource Manager (operations `microsoft.aadiam/diagnosticSettings/read` and `microsoft.aadiam/diagnosticSettingsCategories/read`), at the tenant level of Azure. Reader on a subscription does not give them; the smallest role that does was not established | Microsoft Entra ID P1 |
 | `MP.NIS2.1050` | `MT.1100` | None in Microsoft Graph: it reads the diagnostic settings of Microsoft Intune through Azure Resource Manager (operation `Microsoft.Intune/diagnosticSettings/read`), at the tenant level of Azure. Reader on a subscription does not give it; the smallest role that does was not established | Microsoft Intune Plan 1 |
-| `MP.NIS2.1051` | `CIS.M365.8.6.1` | None in Microsoft Graph: it reads Microsoft Teams, through the MicrosoftTeams module, and Exchange Online. App-only was not seen: Microsoft Teams PowerShell takes its rights from a Microsoft Entra role given to the app, as [Application-based authentication in Teams PowerShell Module](https://learn.microsoft.com/microsoftteams/teams-powershell-application-authentication) describes |  |
+| `MP.NIS2.1051` | `CIS.M365.8.6.1`, plus Outlook on v8 | No Graph policy query. Read access to `Get-CsTeamsMessagingPolicy` (Global) and `Get-ReportSubmissionPolicy` in Exchange Online. [Teams PowerShell app-only authentication](https://learn.microsoft.com/microsoftteams/teams-powershell-application-authentication) also requires Organization.Read.All and a suitable Microsoft Entra role. | Maester 3.0.0 declares none. With licence checks enabled and known licences, 3.1.0-rc04 and CIS v8 require `ATP_ENTERPRISE` or `DEFENDER_XDR`. |
 | `MP.NIS2.1052` | `MT.1065` | None in Microsoft Graph: it reads Azure, so Maester must connect to Azure with an identity that can read the vaults, such as Reader on their subscriptions |  |
 | `MP.NIS2.1053` | `AD-DC-02` | None in Microsoft Graph: it reads Active Directory, and the SMB configuration of each domain controller over PowerShell remoting, which the domain controllers must accept from the machine that runs Maester |  |
 | `MP.NIS2.1054` | `AZDO.1015 to AZDO.1025` | None in Microsoft Graph: it reads the settings of the Azure DevOps organisation, through the ADOPS module, as a member of the organisation; the lab ran with an account that administers the organisation, and the least privilege these reads need is not established |  |

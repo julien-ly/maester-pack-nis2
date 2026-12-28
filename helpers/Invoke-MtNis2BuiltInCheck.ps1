@@ -37,6 +37,9 @@
         [Parameter(Mandatory)]
         [string] $Reading,
 
+        [Parameter()]
+        [string] $ReadingV8,
+
         # Values for the parameters of the check, such as @{ MaximumInactiveDays = 90 }. Only with a single check.
         [Parameter()]
         [hashtable] $Parameter,
@@ -69,7 +72,7 @@
     $verdicts = @('Passed', 'Failed', 'Investigate')
     $maester = Get-Module -Name Maester | Sort-Object Version -Descending | Select-Object -First 1
     $version = if ($maester) { [string]$maester.Version } else { 'unknown' }
-    # These CIS IDs still exist in v8 but check a different condition.
+    # Use these IDs as catalogue markers. Each of the five parents requests just one marker.
     $v7 = @{
         'CIS.M365.5.2.2.1' = 'Test-MtCisMfaForAdminRole'
         'CIS.M365.5.2.2.2' = 'Test-MtCisMfaForEveryUser'
@@ -77,6 +80,7 @@
         'CIS.M365.5.2.2.6' = 'Test-MtCisUserRiskPolicy'
         'CIS.M365.8.6.1'   = 'Test-MtCisTeamsReportSecurityConcerns'
     }
+    $direct = $false
     $mappingUnknown = $false
     $checks = @(foreach ($checkId in $Id) {
             # A check that this version of Maester does not have, or that does not take the parameter passed to it,
@@ -95,16 +99,25 @@
                 $matchesById = @(Get-MtTest -Id $checkId -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq $checkId })
             }
             $known = if ($matchesById.Count -eq 1) { $matchesById[0] }
+            $isV8 = $known.Benchmark.Version -eq '8.0.0'
+            $expected = if ($isV8 -and $checkId -eq 'CIS.M365.5.2.2.1') { 'Test-MtCisMfaStrengthForEveryUser' }
+            elseif ($isV8 -and $checkId -eq 'CIS.M365.5.2.2.2') { 'Test-MtCisPhishingResistantMfaForEveryUser' }
+            else { $v7[$checkId] }
             $missing = if (-not $known) {
                 if ($checkId -eq 'CIS.M365.7.2.9') { 'the guest access expiration check could not be uniquely identified' }
                 elseif ($matchesById.Count -gt 1) { 'more than one definition has this ID' }
                 else { "the installed Maester ($version) does not have it" }
             } elseif ($v7.ContainsKey($checkId) -and (
-                    -not $known.IsValid -or $known.Benchmark.Version -ne '7.0.0' -or $known.FunctionName -ne $v7[$checkId] -or
+                    -not $known.IsValid -or $known.Benchmark.Version -notin '7.0.0', '8.0.0' -or $known.FunctionName -ne $expected -or
                     $known.Benchmark.Framework -ne 'cis-m365' -or $known.Benchmark.Requirement -ne $checkId.Substring(9))) {
                 $mappingUnknown = $true
-                if ($known.Benchmark.Version -like '8.*') { 'the CIS check changed in v8. The pack mapping needs to be updated' }
-                else { 'the expected CIS v7 check could not be confirmed. Review the pack mapping' }
+                'the CIS benchmark, requirement or function does not match a supported definition. No result was used'
+            } elseif ($isV8 -and $checkId -eq 'CIS.M365.5.2.2.2') {
+                $checkId = 'ASD.ISM-1504'
+                $asd = @(Get-MtTest -Id $checkId -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq $checkId })
+                if ($asd.Count -ne 1 -or -not $asd[0].IsValid -or $asd[0].FunctionName -ne 'Test-MtAsdMfaAllUsers') {
+                    'the expected Australian MFA check could not be identified uniquely'
+                }
             } elseif ($Parameter -and $known.PSObject.Properties['Parameters']) {
                 $names = @($known.Parameters | ForEach-Object { [string]$_.Name })
                 $absent = @($Parameter.Keys | Where-Object { [string]$_ -notin $names })
@@ -121,6 +134,15 @@
                     Line   = "The built-in check $checkId was not run: $missing."
                     Body   = "Not run: $missing."
                 }
+                continue
+            }
+            if ($v7.ContainsKey($known.Id)) {
+                if ($isV8 -and $ReadingV8) { $Reading = $ReadingV8 }
+                $Reading = 'CIS catalogue {0}. {1}' -f $known.Benchmark.Version, $Reading
+            }
+            if ($checkId -in 'CIS.M365.5.2.2.1', 'CIS.M365.5.2.2.6') {
+                $direct = $true
+                Get-MtNis2PolicyEvidence -HighRisk:($checkId -eq 'CIS.M365.5.2.2.6')
                 continue
             }
             $run = @{ Id = $checkId }
@@ -167,10 +189,39 @@
             }
             $text = if ($row -and $row.ResultDetail -and $row.ResultDetail.TestResult) { [string]$row.ResultDetail.TestResult } else { '' }
             $text = ($text -replace '%TestResult%', '').Trim()
+            if ($checkId -eq 'CIS.M365.8.6.1') {
+                # Keep only known settings and statuses. The rc04 table repeats the mailbox in Expected.
+                $expectedColumn = $text -cmatch '(?m)^\| Setting \| Value \| Expected \| Status \|\r?$'
+                $switches = 'AllowSecurityEndUserReporting(?: \(Teams Global messaging policy\))?|EnableReportToMicrosoft|' +
+                    'ReportChatMessage(?:ToCustomizedAddress)?Enabled|Report(?:Junk|NotJunk|Phish)ToCustomizedAddress'
+                # Maester 3.0.0 can insert literal pipes and line breaks in address values.
+                $table = foreach ($line in ($text -replace '(?<!\|)\r?\n(?!\| )', ' ' -split '\r?\n')) {
+                    if ($line -cmatch '^\| (?:Policy|Setting) \| Value \| (?:Expected \| )?Status \|$' -or
+                        $line -cmatch '^\|(?: --- \|){3,4}$' -or
+                        $line -cmatch "^\| (?:$switches) \| (?:True|False|Not set|) \| (?:(?:True|False) \| )?(?:✅ Pass|❌ Fail) \|$") {
+                        $line
+                    } elseif ($line -cmatch '^\| (Report(?:Junk|NotJunk|Phish|ChatMessage)Addresses) \| (.*) \| (✅ Pass|❌ Fail|Information) \|$') {
+                        $setting, $values, $state = $Matches[1], $Matches[2], $Matches[3]
+                        $cells = if ($expectedColumn) { $values -split ' \| ', 2 } else { $values }
+                        $safe = foreach ($cell in $cells) {
+                            if ($cell -cin 'NULL', 'Not set', 'One reporting mailbox') { $cell }
+                            else { (@('address set') * [math]::Max(1, $cell.Split('@').Count - 1)) -join ', ' }
+                        }
+                        "| $setting | $($safe -join ' | ') | $state |"
+                    }
+                }
+                $text = $table -join "`n"
+            }
+            if ($checkId -eq 'CIS.M365.5.2.2.5' -and $result -eq 'Failed') {
+                $text = 'Targeting all users alone does not count as explicitly including the required directory roles.' + "`n`n$text"
+            }
             if ($row -and @($exact | Where-Object { @($_.Diagnostics) -clike 'ERROR: *' }).Count -gt 0) {
                 $notice = 'The check reported ERROR: in Diagnostics. Review its output.'
                 if ($result -eq 'Passed') { $result = 'Error'; $reason = $notice }
                 elseif ($result -eq 'Failed') { $text = "$notice`n`n$text" }
+            }
+            if ($checkId -eq 'CIS.M365.8.6.1' -and $isV8 -and $result -eq 'Passed') {
+                $LocalCheck = Get-MtNis2OutlookEvidence
             }
             [pscustomobject]@{
                 Id     = $checkId
@@ -205,7 +256,9 @@
     # A reading says what a pass supports; when the run is not a pass, the text says so before the results.
     $lead = if ($failed -or $investigate) { "$Reading $scope This run is not a pass: read the check results below." } else { "$Reading $scope" }
 
-    if ($checks.Count -eq 1) {
+    if ($direct) {
+        $text = "$lead`n`n$($checks[0].Body)"
+    } elseif ($checks.Count -eq 1) {
         $text = "Built-in check **$($checks[0].Id)**: $($checks[0].Result). $lead`n`n$($checks[0].Body)"
     } else {
         $summary = @($checks | ForEach-Object { "**$($_.Id)** $($_.Result)" }) -join ', '

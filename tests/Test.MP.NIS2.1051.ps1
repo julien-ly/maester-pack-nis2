@@ -1,20 +1,21 @@
 ﻿function Test-MtNis2SuspiciousMessageReporting {
     <#
     .SYNOPSIS
-    Runs CIS.M365.8.6.1 as technical evidence for point 3.3.1 of the Annex to Implementing Regulation (EU) 2024/2690.
+    Checks custom reporting destinations in the global Teams policy and Exchange Online.
 
     .DESCRIPTION
-    CIS v7 checks the Teams Global messaging policy and the report submission policy. Sending Teams reports to
-    Microsoft fails the check in both versions. Maester 3.0.0 reads the three Outlook addresses but does not
-    compare destinations. Maester 3.1.0-rc04 requires the same mailbox for all four report types and also fails
-    if Outlook reports go to Microsoft. Neither version checks the routing rule or delivery.
+    Runs CIS.M365.8.6.1. On CIS v8, a Teams pass is followed by a check of the first cached Exchange policy.
+    Each of the three Outlook reporting options needs an enabled custom destination and at least one nonblank
+    address. The check covers employee reports in Teams Global and Outlook. A Teams copy to Microsoft fails
+    the test. Routing, delivery, ownership, other channels and reporting by suppliers and customers are
+    outside the verdict.
 
     .LINK
     https://eur-lex.europa.eu/eli/reg_impl/2024/2690/oj
     #>
     [MaesterTest(
         Id = 'MP.NIS2.1051',
-        Title = 'The submission policy directs reports to a mailbox of the organisation (3.3.1)',
+        Title = 'The policy specifies custom destinations for Outlook and Teams reports (3.3.1)',
         Product = 'teams',
         RelatedProduct = 'defender',
         Feature = 'messaging',
@@ -32,5 +33,8 @@
     [OutputType([bool])]
     param()
 
-    Invoke-MtNis2BuiltInCheck -Id 'CIS.M365.8.6.1' -Scope 'Reports by suppliers and customers, and channels other than Outlook and Microsoft Teams, are not read.' -Reading 'A pass supports point 3.3.1 for messages reported by employees. The policy enables custom destinations for Outlook and Teams reports. Only Maester 3.1.0-rc04 of the two versions tested requires one shared mailbox and checks that Outlook reports do not also go to Microsoft. Neither version checks delivery.'
+    Invoke-MtNis2BuiltInCheck -Id 'CIS.M365.8.6.1' `
+        -Reading 'For point 3.3.1, CIS v7 checks custom Outlook and Teams reporting. Maester 3.0.0 does not read the Teams address. The rc04 check requires one common address and no Outlook copy to Microsoft.' `
+        -ReadingV8 'For point 3.3.1, CIS v8 checks Teams reporting. The pack checks custom destinations for junk, legitimate mail and phishing reports on the same submission policy. Different addresses and an Outlook copy to Microsoft are informational.' `
+        -Scope 'The check covers employee reports in Teams Global and Outlook. A Teams copy to Microsoft fails the test. Routing, delivery, ownership, other channels and reporting by suppliers and customers are outside the verdict.'
 }

@@ -1,27 +1,27 @@
-This description applies to CIS Microsoft 365 v7. The pack checks the benchmark version and function name before using the result. If the ID has changed meaning in v8 or the mapping cannot be confirmed, the test is skipped.
-
 Point 11.6.2(c) of the Annex to Commission Implementing Regulation (EU) 2024/2690 asks that the relevant entities require the change of authentication credentials initially, at predefined intervals and upon suspicion that the credentials were compromised.
 
-This test runs the built-in check [CIS.M365.5.2.2.6](https://maester.dev/docs/tests/CIS.M365.5.2.2.6) and reports its verdict. That check reads the Conditional Access policies that use the user risk condition and passes when an enabled one:
+The pack checks for a password change when **high user risk points to a compromised password**. On CIS Microsoft 365 v7 and v8 it reads Conditional Access policies directly through Maester. CIS 5.2.2.6 identifies the catalogue only. An unconfirmed mapping skips the test. Risk-based Conditional Access requires Microsoft Entra ID P2.
 
-- applies to all users and all cloud apps, and includes the high user risk level;
-- requires a password change and multifactor authentication, or an authentication strength, all of them together;
-- sets the sign-in frequency to every time;
-- has no excluded role other than the two directory synchronisation roles, and none of these conditions narrows it: platforms, locations, device filter, client app types, sign-in or insider risk levels, or authentication flows.
+One enabled policy must target **All users** and **All cloud apps**, include **High** user risk and set sign-in frequency to **Every time**. Medium or low risk may also be selected. Sign-in risk alone does not qualify. Only the two directory synchronisation roles may be excluded. Other conditions must leave the scope unrestricted.
 
-Risk-based Conditional Access needs Microsoft Entra ID P2.
+**Either configuration can pass.** Require all selected grant controls together (`AND`) in the same policy.
 
-**Risk remediation fails the check.** For high user risk, Microsoft recommends the **Require risk remediation** grant control, whose remediation depends on the user's authentication method and on the risk detected: a secure password change after multifactor authentication, a revocation of the user's sessions followed by a new sign-in, or the disabling of a device that an attacker added. Selecting it also applies an authentication strength and a sign-in frequency of every time. The check expects the password change control (`passwordChange`), so a policy that requires risk remediation (`riskRemediation`) fails it for that reason alone. Seen in a live tenant used as a lab, with Maester 3.0.0: the result lists **Password change required** as the only failed condition of such a policy. The check passes when one policy meets its conditions, even if another policy requires risk remediation or blocks access for the same users: Microsoft documents that, for a user covered by several of these policies, risk remediation takes precedence over a password change, and blocking over both.
+- **Require password change** with multifactor authentication (MFA) or an authentication strength.
+- **Require risk remediation** with a built-in strength of Multifactor authentication, Passwordless MFA or Phishing-resistant MFA. Combining this control with a separate MFA grant or password change in the same policy does not qualify.
 
-**What a pass supports.** When Microsoft Entra ID Protection rates a user at high risk, for instance after a leaked credential is found, the user must complete multifactor authentication and change their password before going on, unless another policy that applies to them requires risk remediation or blocks access, which takes precedence. This is technical evidence for the part of 11.6.2(c) on suspicion of compromise, for the passwords of Microsoft Entra accounts. Microsoft documents that users must be registered for multifactor authentication before they can remediate, and that hybrid users synchronised from an on-premises directory need password writeback: the check reads neither. Not evaluated either: the users, groups and guest or external user types that the policy excludes, the applications it excludes, by list or by filter, the medium and low risk levels, and how the risk is detected. The initial change and the change at predefined intervals, the other parts of the point, are not read. Identities and sign-ins outside this Microsoft Entra tenant, such as accounts in another identity provider or directory, are not read.
+**What a pass supports.** The policy addresses suspected password compromise in this Microsoft Entra tenant. If the risk indicates password compromise, remediation requires a password change. For risk unrelated to a password, sessions are revoked without changing a credential. Risk remediation does not support guests or external users. If separate policies apply, risk remediation takes precedence over password change and a block takes precedence over both.
 
-**What a fail means.** No enabled policy meets these conditions, which includes a policy that requires risk remediation rather than a password change. Read the check's own result under **What Maester found**.
+The test does not check effective access, actual changes, MFA registration, password writeback, user or group exclusions, guest or external user exclusions, initial changes or changes at predefined intervals.
 
-**What to keep.** A download of the sign-in logs, in the Microsoft Entra admin center under Entra ID > Monitoring & health > Sign-in logs > Download, shows for each sign-in which Conditional Access policies applied, which the check does not read. Choose JSON to keep the results of report-only policies too.
+**When to investigate.** If no complete policy qualifies, a named app exclusion or an exclusion filter with a rule on an otherwise qualifying policy calls for review. So does an unresolved grant control that could change the result. Maester 3.0.0 can return `unknownFutureValue` for newer controls. The pack does not assume this means risk remediation.
+
+**What a fail means.** No policy in the available inventory met either set of requirements. The pack cannot combine grants from separate policies. If Maester warns that it could not read policy plans, the result covers standalone policies only.
+
+**What to keep.** Export sign-in logs as JSON from **Entra ID > Monitoring & health > Sign-in logs**. They show which policies applied to each sign-in and include report-only results.
 
 #### Remediation action
 
-Follow the remediation of [CIS.M365.5.2.2.6](https://maester.dev/docs/tests/CIS.M365.5.2.2.6), or keep a policy that requires risk remediation and record why this test fails. See [Configure and enable risk policies](https://learn.microsoft.com/entra/id-protection/howto-identity-protection-configure-risk-policies).
+Review [Configure and enable risk policies](https://learn.microsoft.com/entra/id-protection/howto-identity-protection-configure-risk-policies). Check the user risk condition, grants, frequency and app exclusions in a single policy. Confirm MFA registration and, for synchronised accounts, password writeback. Check the treatment of guests, external users and overlapping policies before enabling changes.
 
 #### Related links
 

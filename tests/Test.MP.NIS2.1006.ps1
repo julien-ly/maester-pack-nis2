@@ -1,17 +1,14 @@
 ﻿function Test-MtNis2MfaForAllUsers {
     <#
     .SYNOPSIS
-    Runs CIS.M365.5.2.2.2 as technical evidence for point 11.7.1 of the Annex to Implementing Regulation (EU) 2024/2690.
+    Checks whether a policy targets all users and cloud apps with MFA or an authentication strength.
 
     .DESCRIPTION
-    Point 11.7.1 asks the relevant entities to ensure that users are authenticated by multiple authentication
-    factors or continuous authentication mechanisms for accessing the relevant entities' network and
-    information systems, where appropriate, in accordance with the classification of the asset to be accessed.
-    CIS.M365.5.2.2.2 reads the Conditional Access policies and passes when an enabled policy requires
-    multifactor authentication, or an authentication strength, for all users and all cloud apps, with no
-    condition that narrows it. It does not read the methods a custom authentication strength allows, nor the
-    users, groups and guest or external user types that a policy excludes, nor an application filter. A pass
-    supports 11.7.1 for sign-ins to Microsoft Entra cloud apps.
+    Uses CIS.M365.5.2.2.2 on CIS v7. On v8, ASD.ISM-1504 also rejects application exclusion filters. Both look
+    for a single enabled policy, without restrictions on platforms, locations, devices, clients, risks or
+    authentication flows. Only Microsoft Rights Management Services may be excluded by app ID. The test does
+    not assess exclusions of users, groups or guest types, the methods in a custom strength, asset
+    classification or other identity providers.
 
     .LINK
     https://eur-lex.europa.eu/eli/reg_impl/2024/2690/oj
@@ -36,5 +33,8 @@
     [OutputType([bool])]
     param()
 
-    Invoke-MtNis2BuiltInCheck -Id 'CIS.M365.5.2.2.2' -Reading 'A pass supports point 11.7.1 for sign-ins to Microsoft Entra cloud apps: an enabled Conditional Access policy requires multifactor authentication, or an authentication strength, for all users and all cloud apps, with an allowed exception for Microsoft Rights Management Services. Not evaluated: the users, groups and guest or external user types that the policy excludes, an application filter, and the methods a custom authentication strength allows.'
+    Invoke-MtNis2BuiltInCheck -Id 'CIS.M365.5.2.2.2' `
+        -Reading 'For point 11.7.1, a pass means one enabled policy targets all users and all cloud apps with MFA or an authentication strength. CIS v7 ignores application filters.' `
+        -ReadingV8 'For point 11.7.1, the Australian ASD.ISM-1504 check looks for one enabled policy targeting all users and cloud apps with MFA or an authentication strength. It rejects application exclusion filters.' `
+        -Scope 'Only Microsoft Rights Management Services may be excluded by app ID. The test does not assess exclusions of users, groups or guest types, the methods in a custom strength, asset classification or other identity providers.'
 }
